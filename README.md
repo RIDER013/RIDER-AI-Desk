@@ -35,7 +35,7 @@
 
 ## Build
 
-Open the project in Android Studio with JDK 17 and Android SDK 36, then build the app module. GitHub Actions also runs `gradle assembleDebug` on pushes and pull requests to `main`.
+Open the project in Android Studio with JDK 17 and Android SDK 36, then build the app module. GitHub Actions runs the JVM document-text unit tests with `gradle testDebugUnitTest`, then builds the debug APK with `gradle assembleDebug` on pushes and pull requests to `main`.
 
 ## Validation status
 

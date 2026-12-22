@@ -240,7 +240,13 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
                                 val index = sessions.indexOfFirst { it.id == activeId }
                                 if (index >= 0) sessions[index] = activeSession.copy(title = title)
                             }
-                            val answer = LocalAiEngine.generate(context, prompt) { chunk -> streamingText += chunk }
+                            val historyContext = messages.dropLast(1).takeLast(10).joinToString("\n") { message ->
+                                val speaker = if (message.role == "user") "User" else "RIDER AI"
+                                "$speaker: " + message.content.take(1_600)
+                            }.takeLast(12_000)
+                            val contextualPrompt = if (historyContext.isBlank()) prompt else
+                                "Previous conversation in this chat:\n$historyContext\n\nCurrent user message:\n$prompt"
+                            val answer = LocalAiEngine.generate(context, contextualPrompt) { chunk -> streamingText += chunk }
                             val assistant = ChatMessageEntity(
                                 role = "assistant", content = answer,
                                 createdAt = System.currentTimeMillis(), sessionId = activeId

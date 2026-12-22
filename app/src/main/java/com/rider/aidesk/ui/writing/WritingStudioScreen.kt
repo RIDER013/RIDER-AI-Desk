@@ -64,7 +64,7 @@ fun WritingStudioScreen(modifier: Modifier = Modifier) {
             }
             scope.launch {
                 busy = true; result = ""
-                try { result = LocalAiEngine.generate(context, prompt) { result += it }; status = "Completed on device." }
+                try { LocalAiEngine.generate(context, prompt) { result += it }; status = "Completed on device." }
                 catch (e: Exception) { status = e.message ?: "Generation failed." }
                 finally { busy = false }
             }

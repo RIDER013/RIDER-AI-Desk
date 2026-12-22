@@ -1,6 +1,8 @@
 package com.rider.aidesk.ui.chat
 
 import android.net.Uri
+import android.os.Environment
+import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +81,15 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
                             uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
                         )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: uri.lastPathSegment.orEmpty()
                         check(displayName.endsWith(".litertlm", ignoreCase = true)) { "Choose a .litertlm model file." }
+                        val sourceBytes = context.contentResolver.query(
+                            uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else -1L
+                        } ?: -1L
+                        val freeBytes = StatFs(Environment.getDataDirectory().absolutePath).availableBytes
+                        check(sourceBytes <= 0L || sourceBytes + 256L * 1024L * 1024L <= freeBytes) {
+                            "Not enough free storage to import this model. Free some space and try again."
+                        }
                         val destination = LocalAiEngine.modelFile(context)
                         val temporary = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.partial")
                         val backup = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.backup")

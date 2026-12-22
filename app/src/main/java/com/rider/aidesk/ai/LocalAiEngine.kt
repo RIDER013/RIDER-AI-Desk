@@ -87,6 +87,9 @@ object LocalAiEngine {
                     "The model ran out of memory while generating. Try a smaller model or close other apps. Your saved data is unchanged.",
                     error
                 )
+            } finally {
+                // Keep each workspace request isolated. Chat supplies its own saved history as prompt context.
+                try { conversation?.close() } finally { conversation = null }
             }
             output.toString()
         }

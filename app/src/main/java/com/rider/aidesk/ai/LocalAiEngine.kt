@@ -43,8 +43,8 @@ object LocalAiEngine {
                         cacheDir = context.applicationContext.cacheDir.absolutePath
                     )
                 )
+                candidate.initialize()
                 try {
-                    candidate.initialize()
                     val candidateConversation = candidate.createConversation()
                     engine = candidate
                     conversation = candidateConversation

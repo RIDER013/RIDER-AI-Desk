@@ -112,7 +112,7 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                         response = ""
                         status = "Generating document summary…"
                         try {
-                            response = DocumentAiRepository.summarize(loaded) { chunk -> response += chunk }
+                            response = DocumentAiRepository.summarize(context, loaded) { chunk -> response += chunk }
                             status = "Summary complete."
                         } catch (error: Exception) {
                             response = error.message ?: "Could not generate the summary."
@@ -142,7 +142,7 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                             response = ""
                             status = "Searching the document with local AI…"
                             try {
-                                response = DocumentAiRepository.answer(loaded, prompt) { chunk -> response += chunk }
+                                response = DocumentAiRepository.answer(context, loaded, prompt) { chunk -> response += chunk }
                                 status = "Answer complete."
                             } catch (error: Exception) {
                                 response = error.message ?: "Could not answer this question."

@@ -34,6 +34,9 @@ import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ui.chat.ChatWorkspaceScreen
 import com.rider.aidesk.ui.document.DocumentAiScreen
 import com.rider.aidesk.ui.models.LocalModelManagerScreen
+import com.rider.aidesk.ui.writing.WritingStudioScreen
+import com.rider.aidesk.ui.voice.VoiceNotesScreen
+import com.rider.aidesk.ui.translator.TranslatorScreen
 
 private data class DeskTool(val title: String, val subtitle: String, val symbol: String, val detail: String)
 
@@ -111,6 +114,12 @@ private fun ToolWorkspace(tool: DeskTool, onBack: () -> Unit) {
             ChatWorkspaceScreen(modifier = Modifier.weight(1f).fillMaxWidth())
         } else if (tool.title == "Local AI Models") {
             LocalModelManagerScreen()
+        } else if (tool.title == "Writing Studio") {
+            WritingStudioScreen(modifier = Modifier.weight(1f).fillMaxWidth())
+        } else if (tool.title == "Voice Notes") {
+            VoiceNotesScreen(modifier = Modifier.weight(1f).fillMaxWidth())
+        } else if (tool.title == "Translator") {
+            TranslatorScreen(modifier = Modifier.weight(1f).fillMaxWidth())
         } else {
             Text(tool.detail, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))

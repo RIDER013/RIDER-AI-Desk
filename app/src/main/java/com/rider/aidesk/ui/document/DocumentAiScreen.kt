@@ -29,6 +29,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.DocumentAiRepository
@@ -40,6 +42,7 @@ import kotlinx.coroutines.launch
 fun DocumentAiScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     var document by remember { mutableStateOf<DocumentContent?>(null) }
     var question by remember { mutableStateOf("") }
     var response by remember { mutableStateOf("") }
@@ -162,6 +165,10 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                     Text("RIDER AI", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text(response, style = MaterialTheme.typography.bodyMedium)
+                    androidx.compose.material3.TextButton(onClick = {
+                        clipboard.setText(AnnotatedString(response))
+                        status = "Copied to clipboard."
+                    }) { Text("Copy result") }
                 }
             }
         }

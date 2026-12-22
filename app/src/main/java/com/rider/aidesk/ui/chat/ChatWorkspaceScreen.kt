@@ -32,6 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.LocalAiEngine
@@ -47,6 +49,7 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val database = remember { ChatDatabase.getInstance(context) }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     val messages = remember { mutableStateListOf<ChatMessageEntity>() }
     val listState = rememberLazyListState()
     var input by remember { mutableStateOf("") }
@@ -109,6 +112,19 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
 
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    if (!busy && !importing) {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { database.chatDao().clear() }
+                            messages.clear()
+                            streamingText = ""
+                            status = "New chat started. Previous chat history cleared."
+                        }
+                    }
+                },
+                enabled = !busy && !importing
+            ) { Text("New chat") }
             OutlinedButton(
                 onClick = { modelPicker.launch(arrayOf("*/*")) },
                 enabled = !busy && !importing
@@ -227,6 +243,9 @@ private fun MessageCard(message: ChatMessageEntity) {
             )
             Spacer(Modifier.height(4.dp))
             Text(message.content, style = MaterialTheme.typography.bodyMedium)
+            androidx.compose.material3.TextButton(onClick = {
+                clipboard.setText(AnnotatedString(message.content))
+            }) { Text("Copy") }
         }
     }
 }

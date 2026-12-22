@@ -47,6 +47,7 @@ fun LocalModelManagerScreen() {
     var modelInstalled by remember { mutableStateOf(LocalAiEngine.modelFile(context).isFile) }
     var modelBytes by remember { mutableStateOf(LocalAiEngine.modelFile(context).takeIf { it.isFile }?.length() ?: 0L) }
     var importing by remember { mutableStateOf(false) }
+    var validating by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Import a compatible LiteRT-LM .litertlm model. Model downloads are not bundled with this app.") }
 
     val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -141,6 +142,25 @@ fun LocalModelManagerScreen() {
                     Text(if (importing) "Importing…" else if (modelInstalled) "Replace model" else "Import .litertlm model")
                 }
                 if (importing) CircularProgressIndicator()
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            validating = true
+                            status = "Testing model initialization with LiteRT-LM…"
+                            try {
+                                LocalAiEngine.validateModel(context)
+                                status = "Model initialized successfully. This confirms runtime loading, but generation speed and long prompts still depend on device memory."
+                            } catch (error: Exception) {
+                                status = error.message ?: "Model compatibility test failed."
+                            } finally {
+                                validating = false
+                            }
+                        }
+                    },
+                    enabled = modelInstalled && !importing && !validating,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (validating) "Testing model…" else "Test model compatibility") }
+                if (validating) CircularProgressIndicator()
                 Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

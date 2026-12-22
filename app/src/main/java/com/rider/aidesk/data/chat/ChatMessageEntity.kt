@@ -8,5 +8,6 @@ data class ChatMessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val role: String,
     val content: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val sessionId: String = "default"
 )

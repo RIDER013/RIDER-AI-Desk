@@ -40,6 +40,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.LocalAiEngine
+import com.rider.aidesk.ai.LocalModelStore
 import com.rider.aidesk.data.chat.ChatDatabase
 import com.rider.aidesk.data.chat.ChatMessageEntity
 import com.rider.aidesk.data.chat.ChatSessionEntity
@@ -74,45 +75,12 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
         if (uri != null) {
             scope.launch {
                 importing = true
-                status = "Importing model into private app storage…"
+                status = "Importing model into private model library…"
                 try {
-                    withContext(Dispatchers.IO) {
-                        val displayName = context.contentResolver.query(
-                            uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
-                        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: uri.lastPathSegment.orEmpty()
-                        check(displayName.endsWith(".litertlm", ignoreCase = true)) { "Choose a .litertlm model file." }
-                        val sourceBytes = context.contentResolver.query(
-                            uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null
-                        )?.use { cursor ->
-                            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else -1L
-                        } ?: -1L
-                        val freeBytes = StatFs(Environment.getDataDirectory().absolutePath).availableBytes
-                        check(sourceBytes <= 0L || sourceBytes + 256L * 1024L * 1024L <= freeBytes) {
-                            "Not enough free storage to import this model. Free some space and try again."
-                        }
-                        val destination = LocalAiEngine.modelFile(context)
-                        val temporary = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.partial")
-                        val backup = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.backup")
-                        context.contentResolver.openInputStream(uri)?.use { source ->
-                            temporary.outputStream().use { target -> source.copyTo(target) }
-                        } ?: error("Could not open the selected model file.")
-                        check(temporary.isFile && temporary.length() > 0L) { "The selected model file is empty." }
-                        if (backup.exists()) backup.delete()
-                        val hadPrevious = destination.exists()
-                        if (hadPrevious) check(destination.renameTo(backup)) {
-                            temporary.delete()
-                            "Could not preserve the previous model file."
-                        }
-                        if (!temporary.renameTo(destination)) {
-                            if (hadPrevious) backup.renameTo(destination)
-                            temporary.delete()
-                            error("Could not finish saving the model file. The previous model was preserved.")
-                        }
-                        backup.delete()
-                    }
+                    val imported = withContext(Dispatchers.IO) { LocalModelStore.import(context, uri) }
                     LocalAiEngine.reset()
                     modelInstalled = true
-                    status = "Model file imported. Runtime compatibility is checked when the first prompt runs."
+                    status = "${imported.displayName} imported and selected. Test compatibility in Local AI Models before using it."
                 } catch (error: Exception) {
                     status = error.message ?: "Model import failed."
                 } finally {

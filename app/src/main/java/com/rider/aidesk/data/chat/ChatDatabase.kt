@@ -10,8 +10,8 @@ import com.rider.aidesk.data.saved.SavedItemDao
 import com.rider.aidesk.data.saved.SavedItemEntity
 
 @Database(
-    entities = [ChatMessageEntity::class, SavedItemEntity::class],
-    version = 2,
+    entities = [ChatMessageEntity::class, ChatSessionEntity::class, SavedItemEntity::class],
+    version = 3,
     exportSchema = false
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -30,13 +30,27 @@ abstract class ChatDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS chat_sessions (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, createdAt INTEGER NOT NULL)"
+                )
+                database.execSQL(
+                    "ALTER TABLE chat_messages ADD COLUMN sessionId TEXT NOT NULL DEFAULT 'default'"
+                )
+                database.execSQL(
+                    "INSERT OR IGNORE INTO chat_sessions (id, title, createdAt) SELECT 'default', 'Previous chat', MIN(createdAt) FROM chat_messages"
+                )
+            }
+        }
+
         fun getInstance(context: Context): ChatDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     ChatDatabase::class.java,
                     "rider_ai_desk_chat.db"
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }

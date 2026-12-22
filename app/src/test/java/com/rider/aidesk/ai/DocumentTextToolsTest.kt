@@ -8,14 +8,14 @@ import org.junit.Test
 class DocumentTextToolsTest {
     @Test
     fun smallDocumentIsReturnedWithoutChanges() {
-        val source = "[Page 1]\\nA short document."
+        val source = "[Page 1]\nA short document."
         assertEquals(source, DocumentTextTools.relevantContext(source, "short"))
     }
 
     @Test
     fun largePdfRetrievalKeepsMatchingPageMarker() {
-        val source = "[Page 1]\\n" + "unrelated material ".repeat(1_200) +
-            "\\n[Page 2]\\nThe contract penalty clause is twelve percent."
+        val source = "[Page 1]\n" + "unrelated material ".repeat(1_200) +
+            "\n[Page 2]\nThe contract penalty clause is twelve percent."
         val result = DocumentTextTools.relevantContext(source, "contract penalty clause")
 
         assertTrue(result.startsWith("[Page 2]"))
@@ -31,7 +31,7 @@ class DocumentTextToolsTest {
 
     @Test
     fun searchIsCaseInsensitiveAndIncludesPageReference() {
-        val result = DocumentTextTools.findMatches("[Page 7]\\nThe Project Budget is approved.", "project budget")
+        val result = DocumentTextTools.findMatches("[Page 7]\nThe Project Budget is approved.", "project budget")
 
         assertEquals(1, result.size)
         assertTrue(result.single().startsWith("[Page 7]"))

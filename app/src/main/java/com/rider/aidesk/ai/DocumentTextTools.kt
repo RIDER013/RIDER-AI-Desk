@@ -53,7 +53,7 @@ object DocumentTextTools {
                 val start = (firstMatch - 1_400).coerceAtLeast(contentStart)
                 val end = (start + 4_000).coerceAtMost(block.length)
                 val excerpt = if (pageMarker != null) {
-                    pageMarker + "\\n" + block.substring(start, end)
+                    pageMarker + "\n" + block.substring(start, end)
                 } else {
                     block.substring(start, end)
                 }

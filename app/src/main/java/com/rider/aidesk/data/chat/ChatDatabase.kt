@@ -39,7 +39,7 @@ abstract class ChatDatabase : RoomDatabase() {
                     "ALTER TABLE chat_messages ADD COLUMN sessionId TEXT NOT NULL DEFAULT 'default'"
                 )
                 database.execSQL(
-                    "INSERT OR IGNORE INTO chat_sessions (id, title, createdAt) SELECT 'default', 'Previous chat', MIN(createdAt) FROM chat_messages"
+                    "INSERT OR IGNORE INTO chat_sessions (id, title, createdAt) SELECT 'default', 'Previous chat', COALESCE(MIN(createdAt), CAST(strftime('%s','now') AS INTEGER) * 1000) FROM chat_messages"
                 )
             }
         }

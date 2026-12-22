@@ -1,5 +1,6 @@
 package com.rider.aidesk.data.chat
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -9,5 +10,5 @@ data class ChatMessageEntity(
     val role: String,
     val content: String,
     val createdAt: Long,
-    val sessionId: String = "default"
+    @ColumnInfo(defaultValue = "'default'") val sessionId: String = "default"
 )

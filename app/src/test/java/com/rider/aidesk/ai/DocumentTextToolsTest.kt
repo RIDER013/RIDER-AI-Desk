@@ -25,6 +25,17 @@ class DocumentTextToolsTest {
     }
 
     @Test
+    fun longSinglePageRetrievalKeepsMatchNearEndOfPage() {
+        val source = "[Page 4]\\n" + "ordinary text ".repeat(1_500) +
+            "unique late keyword appears near the end."
+        val result = DocumentTextTools.relevantContext(source, "unique late keyword")
+
+        assertTrue(result.startsWith("[Page 4]"))
+        assertTrue(result.contains("unique late keyword"))
+        assertTrue(result.length <= DocumentTextTools.MAX_CONTEXT_CHARS)
+    }
+
+    @Test
     fun emptySearchReturnsNoMatches() {
         assertTrue(DocumentTextTools.findMatches("Some document text", "   ").isEmpty())
     }

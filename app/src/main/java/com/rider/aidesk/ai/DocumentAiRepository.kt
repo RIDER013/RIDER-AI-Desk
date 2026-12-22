@@ -1,12 +1,17 @@
 package com.rider.aidesk.ai
 
+import android.content.Context
 import com.rider.aidesk.data.document.DocumentContent
 
 object DocumentAiRepository {
     private const val MAX_CONTEXT_CHARS = 16_000
 
-    suspend fun summarize(document: DocumentContent, onChunk: (String) -> Unit): String {
-        val context = document.text.take(MAX_CONTEXT_CHARS)
+    suspend fun summarize(
+        context: Context,
+        document: DocumentContent,
+        onChunk: (String) -> Unit
+    ): String {
+        val excerpt = document.text.take(MAX_CONTEXT_CHARS)
         val prompt = """
             You are RIDER AI Desk's document assistant.
             Summarize the document below in clear, useful language.
@@ -16,13 +21,18 @@ object DocumentAiRepository {
             Use the same language as the document unless the user asks otherwise.
 
             DOCUMENT:
-            $context
+            $excerpt
         """.trimIndent()
-        return LocalAiEngine.generateForDocument(prompt, onChunk)
+        return LocalAiEngine.generate(context, prompt, onChunk)
     }
 
-    suspend fun answer(document: DocumentContent, question: String, onChunk: (String) -> Unit): String {
-        val context = document.text.take(MAX_CONTEXT_CHARS)
+    suspend fun answer(
+        context: Context,
+        document: DocumentContent,
+        question: String,
+        onChunk: (String) -> Unit
+    ): String {
+        val excerpt = document.text.take(MAX_CONTEXT_CHARS)
         val prompt = """
             You are RIDER AI Desk's document question-answering assistant.
             Answer the user's question using only the document excerpt below.
@@ -31,11 +41,11 @@ object DocumentAiRepository {
             If the excerpt is truncated, mention that the answer is based on the available excerpt.
 
             DOCUMENT:
-            $context
+            $excerpt
 
             USER QUESTION:
             $question
         """.trimIndent()
-        return LocalAiEngine.generateForDocument(prompt, onChunk)
+        return LocalAiEngine.generate(context, prompt, onChunk)
     }
 }

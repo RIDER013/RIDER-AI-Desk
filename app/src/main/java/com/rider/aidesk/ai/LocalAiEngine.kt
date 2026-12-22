@@ -95,6 +95,46 @@ object LocalAiEngine {
         }
     }
 
+    suspend fun validateModel(context: Context) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val appContext = context.applicationContext
+            val model = modelFile(appContext)
+            check(model.isFile && model.length() > 0L) { "Import a .litertlm model before testing compatibility." }
+
+            val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val memoryInfo = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
+            check(memoryInfo.availMem >= MIN_AVAILABLE_RAM_BYTES) {
+                "Not enough available RAM to test this model safely. Close unused apps and try again."
+            }
+
+            try { conversation?.close() } finally {
+                conversation = null
+                try { engine?.close() } finally { engine = null }
+            }
+
+            var candidate: Engine? = null
+            try {
+                candidate = Engine(
+                    EngineConfig(
+                        modelPath = model.absolutePath,
+                        cacheDir = appContext.cacheDir.absolutePath
+                    )
+                )
+                candidate.initialize()
+                candidate.createConversation().close()
+                engine = candidate
+                candidate = null
+            } catch (error: OutOfMemoryError) {
+                throw IllegalStateException(
+                    "The model could not initialize with the available memory. Try a smaller quantized model.",
+                    error
+                )
+            } finally {
+                try { candidate?.close() } catch (_: Exception) { }
+            }
+        }
+    }
+
     suspend fun reset() = withContext(Dispatchers.IO) {
         mutex.withLock {
             try { conversation?.close() } finally {

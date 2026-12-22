@@ -1,6 +1,6 @@
 # RIDER AI Desk
 
-**RIDER AI Productivity Desk** is a native Android productivity workspace built with Kotlin and Jetpack Compose.
+**RIDER AI Productivity Desk** is a native Android productivity workspace built with Kotlin, Jetpack Compose and Material 3.
 
 ## Project identity
 
@@ -11,19 +11,32 @@
 - Minimum Android: Android 7.0 (API 24)
 - Compile / target SDK: 36
 
-## Planned modules
+## Workspaces
 
-- AI Chat Assistant
-- Document Summary and Q&A
-- Writing Studio
-- Voice Notes
-- Translation
-- Local AI Model Manager
+- **AI Chat:** on-device chat, persistent chat sessions, history, copy, and saved-work context insertion.
+- **Document AI:** import PDF/TXT, extract selectable PDF text with page markers, full extracted-text search, document summary, question answering with retrieved passages and page citations, copy and save results.
+- **Writing Studio:** draft email, improve text, grammar check and shorten text; copy and save drafts.
+- **Voice Notes:** use the installed Android speech-recognition service, edit transcripts, organize them with local AI, copy and save notes.
+- **Translator:** English, Hindi and Marathi translation workflows with copy and save.
+- **Local AI Models:** device RAM/storage guidance, manual .litertlm import, model file status and runtime initialization.
+- **Saved Items:** open, copy and delete saved documents, drafts, voice notes and translations.
 
-## Privacy and AI approach
+## Local AI and privacy
 
-The project is designed around local-first storage and on-device AI where device support permits. AI capabilities will be clearly identified according to model and device compatibility. No universal offline-AI compatibility is claimed.
+- AI text generation uses the LiteRT-LM Android runtime and a model file imported by the user.
+- The model is not bundled in the APK; users must supply a compatible `.litertlm` file.
+- There is no required account, API key or app backend.
+- The app does not request internet permission. Speech recognition is delegated to the installed Android speech service; whether transcription itself works offline depends on that service and its installed language packs.
+- Chat history and saved work are stored in the app's local Room database.
+- Device RAM and storage checks are estimates. Actual model compatibility is confirmed only when the runtime initializes the selected model.
+- Low-memory checks provide a safe retry path; a model that exceeds available memory may still fail to initialize or generate.
+- Document import supports selectable-text PDFs and TXT files. Image-only scanned PDFs require OCR, which is not currently included.
+- Document Q&A selects relevant extracted passages to fit the model context; answers may need verification. Page references are included only when present in extracted PDF text.
 
 ## Build
 
-Open the project in a recent Android Studio version with JDK 17 and Android SDK 36, then build the app module.
+Open the project in Android Studio with JDK 17 and Android SDK 36, then build the app module. GitHub Actions also runs `gradle assembleDebug` on pushes and pull requests to `main`.
+
+## Validation status
+
+Feature implementation and code review are separate from build and emulator validation. Do not treat the app as build-verified or testing-ready until the Android build and planned emulator checks have actually completed.

@@ -70,7 +70,7 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
             val prompt = "Turn this transcript into a clear, structured note. Add a short title and bullet points. Preserve all facts and mark unclear details rather than guessing.\n\n$transcript"
             scope.launch {
                 busy = true; note = ""
-                try { note = LocalAiEngine.generate(context, prompt) { note += it }; status = "Note organized on device." }
+                try { LocalAiEngine.generate(context, prompt) { note += it }; status = "Note organized on device." }
                 catch (e: Exception) { status = e.message ?: "Could not organize the note." }
                 finally { busy = false }
             }

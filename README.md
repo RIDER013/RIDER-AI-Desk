@@ -18,14 +18,14 @@
 - **Writing Studio:** draft email, improve text, grammar check and shorten text; copy and save drafts.
 - **Voice Notes:** use the installed Android speech-recognition service, edit transcripts, organize them with local AI, copy and save notes.
 - **Translator:** English, Hindi and Marathi translation workflows with copy and save.
-- **Local AI Models:** device RAM/storage guidance, manual .litertlm import, model file status and runtime initialization.
+- **Local AI Models:** device RAM/storage guidance, private multi-model library, .litertlm import, active-model switching, inactive-model deletion, free-storage safeguards and runtime initialization.
 - **Saved Items:** open, copy and delete saved documents, drafts, voice notes and translations.
 
 ## Local AI and privacy
 
 - AI text generation uses the LiteRT-LM Android runtime and a model file imported by the user.
-- The model is not bundled in the APK; users must supply a compatible `.litertlm` file.
-- There is no required account, API key or app backend.
+- Models are not bundled in the APK; users import compatible `.litertlm` files. Multiple models can be stored privately and switched from the model manager.
+- There is no required account, API key or app backend. Model downloads are not built in; import is local and the app does not request internet permission.
 - The app does not request internet permission. Speech recognition is delegated to the installed Android speech service; whether transcription itself works offline depends on that service and its installed language packs.
 - Chat history and saved work are stored in the app's local Room database.
 - Device RAM and storage checks are estimates. Actual model compatibility is confirmed only when the runtime initializes the selected model.

@@ -102,7 +102,7 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
     LaunchedEffect(messages.size, streamingText) {
         if (messages.isNotEmpty() || streamingText.isNotEmpty()) {
             listState.animateScrollToItem(
-                (messages.size + if (streamingText.isNotEmpty()) 1 else 0).coerceAtLeast(0)
+                (messages.size - 1 + if (streamingText.isNotEmpty()) 1 else 0).coerceAtLeast(0)
             )
         }
     }

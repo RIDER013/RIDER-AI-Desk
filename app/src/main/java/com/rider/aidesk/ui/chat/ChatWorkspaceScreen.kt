@@ -72,20 +72,29 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
                 status = "Importing model into private app storage…"
                 try {
                     withContext(Dispatchers.IO) {
+                        val displayName = context.contentResolver.query(
+                            uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null
+                        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }.orEmpty()
+                        check(displayName.endsWith(".litertlm", ignoreCase = true)) { "Choose a .litertlm model file." }
                         val destination = LocalAiEngine.modelFile(context)
                         val temporary = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.partial")
+                        val backup = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.backup")
                         context.contentResolver.openInputStream(uri)?.use { source ->
                             temporary.outputStream().use { target -> source.copyTo(target) }
                         } ?: error("Could not open the selected model file.")
                         check(temporary.isFile && temporary.length() > 0L) { "The selected model file is empty." }
-                        if (destination.exists() && !destination.delete()) {
+                        if (backup.exists()) backup.delete()
+                        val hadPrevious = destination.exists()
+                        if (hadPrevious) check(destination.renameTo(backup)) {
                             temporary.delete()
-                            error("Could not replace the previous model file.")
+                            "Could not preserve the previous model file."
                         }
-                        check(temporary.renameTo(destination)) {
+                        if (!temporary.renameTo(destination)) {
+                            if (hadPrevious) backup.renameTo(destination)
                             temporary.delete()
-                            "Could not finish saving the model file."
+                            error("Could not finish saving the model file. The previous model was preserved.")
                         }
+                        backup.delete()
                     }
                     LocalAiEngine.reset()
                     modelInstalled = true

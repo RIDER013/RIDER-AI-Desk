@@ -156,6 +156,25 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                 enabled = !busy
             ) { Text("Summarize document") }
 
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        response = ""
+                        status = "Extracting key information, dates and action items…"
+                        try {
+                            DocumentAiRepository.extractKeyInformation(context, loaded) { chunk -> response += chunk }
+                            status = "Key information extraction complete."
+                        } catch (error: Exception) {
+                            response = error.message ?: "Could not extract key information."
+                            status = "Key information extraction failed."
+                        } finally { busy = false }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy
+            ) { Text("Extract key information") }
+
             Text("Ask about this document", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(
                 value = question,

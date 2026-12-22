@@ -41,6 +41,7 @@ import com.rider.aidesk.ai.LocalAiEngine
 import com.rider.aidesk.data.chat.ChatDatabase
 import com.rider.aidesk.data.chat.ChatMessageEntity
 import com.rider.aidesk.data.chat.ChatSessionEntity
+import com.rider.aidesk.data.saved.SavedItemEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,6 +59,8 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     var sessionId by remember { mutableStateOf<String?>(null) }
     var historyOpen by remember { mutableStateOf(false) }
+    var savedPickerOpen by remember { mutableStateOf(false) }
+    val savedItems = remember { mutableStateListOf<SavedItemEntity>() }
     var input by remember { mutableStateOf("") }
     var streamingText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -160,6 +163,17 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.primary
         )
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.TextButton(
+            onClick = {
+                scope.launch {
+                    val items = withContext(Dispatchers.IO) { database.savedItemDao().getAll() }
+                    savedItems.clear()
+                    savedItems.addAll(items)
+                    savedPickerOpen = true
+                }
+            },
+            enabled = !busy && !importing
+        ) { Text("Insert saved document, draft or note") }
 
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -235,6 +249,29 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
             enabled = input.isNotBlank() && !busy && !importing && sessionId != null
         ) { Text(if (busy) "Generating…" else "Send message") }
+    }
+
+    if (savedPickerOpen) {
+        AlertDialog(
+            onDismissRequest = { savedPickerOpen = false },
+            title = { Text("Insert saved work into chat") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (savedItems.isEmpty()) Text("No saved documents, drafts or notes yet.")
+                    savedItems.forEach { item ->
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                input = if (input.isBlank()) item.content else input + "\\n\\n" + item.content
+                                savedPickerOpen = false
+                            }
+                        ) { Text(item.title, maxLines = 2) }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { savedPickerOpen = false }) { Text("Close") }
+            }
+        )
     }
 
     if (historyOpen) {

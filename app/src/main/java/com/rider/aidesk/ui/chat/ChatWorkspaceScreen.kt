@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,18 +32,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.LocalAiEngine
 import com.rider.aidesk.data.chat.ChatDatabase
 import com.rider.aidesk.data.chat.ChatMessageEntity
+import com.rider.aidesk.data.chat.ChatSessionEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 
 @Composable
 fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
@@ -51,43 +54,42 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val messages = remember { mutableStateListOf<ChatMessageEntity>() }
+    val sessions = remember { mutableStateListOf<ChatSessionEntity>() }
     val listState = rememberLazyListState()
+    var sessionId by remember { mutableStateOf<String?>(null) }
+    var historyOpen by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     var streamingText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var modelInstalled by remember { mutableStateOf(LocalAiEngine.modelFile(context).isFile) }
-    var status by remember { mutableStateOf("Select a compatible .litertlm model to start chatting.") }
+    var status by remember { mutableStateOf("Choose a compatible .litertlm model to start chatting.") }
 
-    val modelPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
+    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
                 importing = true
-                status = "Copying model into private app storage…"
+                status = "Importing model into private app storage…"
                 try {
                     withContext(Dispatchers.IO) {
                         val destination = LocalAiEngine.modelFile(context)
                         val temporary = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.partial")
-                        val source = context.contentResolver.openInputStream(uri)
-                            ?: error("Could not open the selected model file.")
-                        source.use { inputStream ->
-                            temporary.outputStream().use { outputStream ->
-                                inputStream.copyTo(outputStream)
-                            }
-                        }
-                        check(temporary.length() > 0L) { "The selected model file is empty." }
-                        if (destination.exists()) check(destination.delete()) {
-                            "Could not replace the previous model file."
+                        context.contentResolver.openInputStream(uri)?.use { source ->
+                            temporary.outputStream().use { target -> source.copyTo(target) }
+                        } ?: error("Could not open the selected model file.")
+                        check(temporary.isFile && temporary.length() > 0L) { "The selected model file is empty." }
+                        if (destination.exists() && !destination.delete()) {
+                            temporary.delete()
+                            error("Could not replace the previous model file.")
                         }
                         check(temporary.renameTo(destination)) {
+                            temporary.delete()
                             "Could not finish saving the model file."
                         }
                     }
                     LocalAiEngine.reset()
                     modelInstalled = true
-                    status = "Model file is ready. The engine will initialize on the first message."
+                    status = "Model file imported. Runtime compatibility is checked when the first prompt runs."
                 } catch (error: Exception) {
                     status = error.message ?: "Model import failed."
                 } finally {
@@ -98,46 +100,56 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
     }
 
     LaunchedEffect(Unit) {
-        val saved = withContext(Dispatchers.IO) { database.chatDao().getAllMessages() }
-        messages.addAll(saved)
-    }
-
-    LaunchedEffect(messages.size, streamingText) {
-        if (messages.isNotEmpty() || streamingText.isNotEmpty()) {
-            listState.animateScrollToItem(
-                (messages.size - 1 + if (streamingText.isNotEmpty()) 1 else 0).coerceAtLeast(0)
-            )
+        val loaded = withContext(Dispatchers.IO) { database.chatDao().getSessions() }
+        sessions.clear()
+        sessions.addAll(loaded)
+        if (loaded.isEmpty()) {
+            val fresh = ChatSessionEntity(UUID.randomUUID().toString(), "New chat", System.currentTimeMillis())
+            withContext(Dispatchers.IO) { database.chatDao().insertSession(fresh) }
+            sessions.add(fresh)
+            sessionId = fresh.id
+        } else {
+            sessionId = loaded.first().id
         }
     }
 
+    LaunchedEffect(sessionId) {
+        val activeId = sessionId ?: return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) { database.chatDao().getMessages(activeId) }
+        messages.clear()
+        messages.addAll(loaded)
+        streamingText = ""
+    }
+
+    LaunchedEffect(messages.size, streamingText) {
+        val count = messages.size + if (streamingText.isNotEmpty()) 1 else 0
+        if (count > 0) listState.animateScrollToItem(count - 1)
+    }
+
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(
                 onClick = {
-                    if (!busy && !importing) {
-                        scope.launch {
-                            withContext(Dispatchers.IO) { database.chatDao().clear() }
-                            messages.clear()
-                            streamingText = ""
-                            status = "New chat started. Previous chat history cleared."
-                        }
+                    if (!busy && !importing) scope.launch {
+                        val fresh = ChatSessionEntity(UUID.randomUUID().toString(), "New chat", System.currentTimeMillis())
+                        withContext(Dispatchers.IO) { database.chatDao().insertSession(fresh) }
+                        sessions.add(0, fresh)
+                        sessionId = fresh.id
+                        status = "New chat started. Previous chats are saved in history."
                     }
                 },
                 enabled = !busy && !importing
             ) { Text("New chat") }
-            OutlinedButton(
-                onClick = { modelPicker.launch(arrayOf("*/*")) },
-                enabled = !busy && !importing
-            ) {
+            OutlinedButton(onClick = { historyOpen = true }, enabled = !busy && !importing) { Text("History") }
+            OutlinedButton(onClick = { modelPicker.launch(arrayOf("application/octet-stream", "*/*")) }, enabled = !busy && !importing) {
                 Text(if (modelInstalled) "Replace model" else "Choose model")
             }
-            Text(
-                if (modelInstalled) "Model file ready" else "No model installed",
-                modifier = Modifier.padding(top = 12.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = if (modelInstalled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
+        Text(
+            if (modelInstalled) "Local model file available" else "No local model installed",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         LazyColumn(
@@ -145,9 +157,7 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
             state = listState,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(messages, key = { it.id }) { message ->
-                MessageCard(message = message)
-            }
+            items(messages, key = { it.id }) { message -> MessageCard(message) }
             if (streamingText.isNotEmpty()) {
                 item {
                     Card(
@@ -155,7 +165,7 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        Column(Modifier.padding(12.dp)) {
                             Text("RIDER AI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
                             Text(streamingText, style = MaterialTheme.typography.bodyMedium)
@@ -170,57 +180,52 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
             onValueChange = { input = it },
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("Marathi, Hindi or English madhye vichara…") },
-            enabled = !busy && !importing,
+            enabled = !busy && !importing && sessionId != null,
             maxLines = 4
         )
         Button(
             onClick = {
                 val prompt = input.trim()
-                if (prompt.isNotEmpty()) {
+                val activeId = sessionId
+                if (prompt.isNotEmpty() && activeId != null) {
                     input = ""
                     scope.launch {
                         busy = true
                         streamingText = ""
-                        val userMessage = ChatMessageEntity(
-                            role = "user",
-                            content = prompt,
-                            createdAt = System.currentTimeMillis()
-                        )
-                        val userId = withContext(Dispatchers.IO) {
-                            database.chatDao().insert(userMessage)
-                        }
-                        messages.add(userMessage.copy(id = userId))
-
-                        var finalReply = ""
                         try {
-                            finalReply = LocalAiEngine.generate(context, prompt) { chunk ->
-                                streamingText += chunk
+                            val userMessage = ChatMessageEntity(
+                                role = "user", content = prompt,
+                                createdAt = System.currentTimeMillis(), sessionId = activeId
+                            )
+                            val userId = withContext(Dispatchers.IO) { database.chatDao().insert(userMessage) }
+                            messages.add(userMessage.copy(id = userId))
+                            val activeSession = sessions.firstOrNull { it.id == activeId }
+                            if (activeSession?.title == "New chat") {
+                                val title = prompt.replace("\n", " ").take(36).ifBlank { "New chat" }
+                                withContext(Dispatchers.IO) { database.chatDao().updateSessionTitle(activeId, title) }
+                                val index = sessions.indexOfFirst { it.id == activeId }
+                                if (index >= 0) sessions[index] = activeSession.copy(title = title)
                             }
+                            val answer = LocalAiEngine.generate(context, prompt) { chunk -> streamingText += chunk }
+                            val assistant = ChatMessageEntity(
+                                role = "assistant", content = answer,
+                                createdAt = System.currentTimeMillis(), sessionId = activeId
+                            )
+                            val assistantId = withContext(Dispatchers.IO) { database.chatDao().insert(assistant) }
+                            messages.add(assistant.copy(id = assistantId))
                             status = "On-device reply complete."
                         } catch (error: Exception) {
-                            finalReply = error.message ?: "The local AI engine could not respond."
-                            status = finalReply
+                            status = error.message ?: "The local AI engine could not respond."
+                        } finally {
+                            streamingText = ""
+                            busy = false
                         }
-
-                        val assistantMessage = ChatMessageEntity(
-                            role = "assistant",
-                            content = finalReply,
-                            createdAt = System.currentTimeMillis()
-                        )
-                        val assistantId = withContext(Dispatchers.IO) {
-                            database.chatDao().insert(assistantMessage)
-                        }
-                        messages.add(assistantMessage.copy(id = assistantId))
-                        streamingText = ""
-                        busy = false
                     }
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = input.isNotBlank() && !busy && !importing
-        ) {
-            Text(if (busy) "Generating…" else "Send message")
-        }
+            enabled = input.isNotBlank() && !busy && !importing && sessionId != null
+        ) { Text(if (busy) "Generating…" else "Send message") }
     }
 
     if (historyOpen) {
@@ -229,36 +234,33 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
             title = { Text("Chat history") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (sessions.isEmpty()) {
-                        Text("No saved chats yet.")
-                    } else {
-                        sessions.forEach { session ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                androidx.compose.material3.TextButton(
-                                    onClick = { sessionId = session.id; historyOpen = false },
-                                    modifier = Modifier.weight(1f)
-                                ) { Text(session.title, maxLines = 1) }
-                                androidx.compose.material3.TextButton(onClick = {
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            database.chatDao().clearSession(session.id)
-                                            database.chatDao().deleteSession(session.id)
-                                        }
-                                        sessions.remove(session)
-                                        if (sessionId == session.id) {
-                                            val next = sessions.firstOrNull()
-                                            if (next != null) {
-                                                sessionId = next.id
-                                            } else {
-                                                val fresh = ChatSessionEntity(UUID.randomUUID().toString(), "New chat", System.currentTimeMillis())
-                                                withContext(Dispatchers.IO) { database.chatDao().insertSession(fresh) }
-                                                sessions.add(fresh)
-                                                sessionId = fresh.id
-                                            }
+                    if (sessions.isEmpty()) Text("No saved chats yet.")
+                    sessions.forEach { session ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            androidx.compose.material3.TextButton(
+                                onClick = { sessionId = session.id; historyOpen = false },
+                                modifier = Modifier.weight(1f)
+                            ) { Text(session.title, maxLines = 1) }
+                            androidx.compose.material3.TextButton(onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        database.chatDao().clearSession(session.id)
+                                        database.chatDao().deleteSession(session.id)
+                                    }
+                                    sessions.remove(session)
+                                    if (sessionId == session.id) {
+                                        val next = sessions.firstOrNull()
+                                        if (next != null) sessionId = next.id
+                                        else {
+                                            val fresh = ChatSessionEntity(UUID.randomUUID().toString(), "New chat", System.currentTimeMillis())
+                                            withContext(Dispatchers.IO) { database.chatDao().insertSession(fresh) }
+                                            sessions.add(fresh)
+                                            sessionId = fresh.id
                                         }
                                     }
-                                }) { Text("Delete") }
-                            }
+                                    if (sessions.isEmpty()) historyOpen = false
+                                }
+                            }) { Text("Delete") }
                         }
                     }
                 }
@@ -282,17 +284,11 @@ private fun MessageCard(message: ChatMessageEntity) {
             else MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                if (isUser) "YOU" else "RIDER AI",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold
-            )
+        Column(Modifier.padding(12.dp)) {
+            Text(if (isUser) "YOU" else "RIDER AI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(message.content, style = MaterialTheme.typography.bodyMedium)
-            androidx.compose.material3.TextButton(onClick = {
-                clipboard.setText(AnnotatedString(message.content))
-            }) { Text("Copy") }
+            androidx.compose.material3.TextButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }) { Text("Copy") }
         }
     }
 }

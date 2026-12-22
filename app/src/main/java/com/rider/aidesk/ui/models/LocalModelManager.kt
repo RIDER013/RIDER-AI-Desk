@@ -1,6 +1,8 @@
 package com.rider.aidesk.ui.models
 
 import android.net.Uri
+import android.os.Environment
+import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +63,18 @@ fun LocalModelManagerScreen() {
                     }
                     require(displayName.endsWith(".litertlm", ignoreCase = true)) {
                         "Choose a .litertlm model file. Other file types are not accepted."
+                    }
+                    val sourceBytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+                            ?.use { cursor ->
+                                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else -1L
+                            } ?: -1L
+                    }
+                    val freeBytes = withContext(Dispatchers.IO) {
+                        StatFs(Environment.getDataDirectory().absolutePath).availableBytes
+                    }
+                    require(sourceBytes <= 0L || sourceBytes + 256L * 1024L * 1024L <= freeBytes) {
+                        "Not enough free storage to safely import this model. Free some space and try again."
                     }
                     val bytes = withContext(Dispatchers.IO) {
                         val destination = LocalAiEngine.modelFile(context)

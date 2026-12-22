@@ -6,11 +6,23 @@ import androidx.room.Query
 
 @Dao
 interface ChatDao {
-    @Query("SELECT * FROM chat_messages ORDER BY createdAt ASC")
-    suspend fun getAllMessages(): List<ChatMessageEntity>
+    @Query("SELECT * FROM chat_messages WHERE sessionId = :sessionId ORDER BY createdAt ASC")
+    suspend fun getMessages(sessionId: String): List<ChatMessageEntity>
+
+    @Query("SELECT * FROM chat_sessions ORDER BY createdAt DESC")
+    suspend fun getSessions(): List<ChatSessionEntity>
 
     @Insert
     suspend fun insert(message: ChatMessageEntity): Long
+
+    @Insert
+    suspend fun insertSession(session: ChatSessionEntity)
+
+    @Query("DELETE FROM chat_messages WHERE sessionId = :sessionId")
+    suspend fun clearSession(sessionId: String)
+
+    @Query("DELETE FROM chat_sessions WHERE id = :sessionId")
+    suspend fun deleteSession(sessionId: String)
 
     @Query("DELETE FROM chat_messages")
     suspend fun clear()

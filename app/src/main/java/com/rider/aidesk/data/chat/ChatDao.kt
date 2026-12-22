@@ -18,6 +18,9 @@ interface ChatDao {
     @Insert
     suspend fun insertSession(session: ChatSessionEntity)
 
+    @Query("UPDATE chat_sessions SET title = :title WHERE id = :sessionId")
+    suspend fun updateSessionTitle(sessionId: String, title: String)
+
     @Query("DELETE FROM chat_messages WHERE sessionId = :sessionId")
     suspend fun clearSession(sessionId: String)
 

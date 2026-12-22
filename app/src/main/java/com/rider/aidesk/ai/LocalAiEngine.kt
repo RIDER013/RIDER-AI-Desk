@@ -1,5 +1,6 @@
 package com.rider.aidesk.ai
 
+import android.app.ActivityManager
 import android.content.Context
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.Engine
@@ -17,6 +18,7 @@ import java.io.File
  */
 object LocalAiEngine {
     const val MODEL_FILE_NAME = "rider-assistant.litertlm"
+    private const val MIN_AVAILABLE_RAM_BYTES = 384L * 1024L * 1024L
 
     private val mutex = Mutex()
     private var engine: Engine? = null
@@ -31,35 +33,60 @@ object LocalAiEngine {
         onChunk: (String) -> Unit
     ): String = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val model = modelFile(context)
+            val appContext = context.applicationContext
+            val model = modelFile(appContext)
             check(model.isFile && model.length() > 0L) {
-                "AI model not installed. Choose a .litertlm model file first."
+                "AI model not installed. Import a compatible .litertlm model first."
+            }
+
+            val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val memoryInfo = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
+            check(memoryInfo.availMem >= MIN_AVAILABLE_RAM_BYTES) {
+                "Low available memory. Close unused apps, refresh device compatibility and try again. Your model file is safe."
             }
 
             if (engine == null || conversation == null) {
-                val candidate = Engine(
-                    EngineConfig(
-                        modelPath = model.absolutePath,
-                        cacheDir = context.applicationContext.cacheDir.absolutePath
-                    )
-                )
-                candidate.initialize()
+                var candidate: Engine? = null
                 try {
+                    candidate = Engine(
+                        EngineConfig(
+                            modelPath = model.absolutePath,
+                            cacheDir = appContext.cacheDir.absolutePath
+                        )
+                    )
+                    candidate.initialize()
                     val candidateConversation = candidate.createConversation()
                     engine = candidate
                     conversation = candidateConversation
-                } catch (error: Throwable) {
-                    candidate.close()
+                } catch (error: OutOfMemoryError) {
+                    try { candidate?.close() } catch (_: Exception) { }
+                    engine = null
+                    conversation = null
+                    throw IllegalStateException(
+                        "This model needs more memory than is currently available. Try a smaller quantized model or close other apps.",
+                        error
+                    )
+                } catch (error: Exception) {
+                    try { candidate?.close() } catch (_: Exception) { }
                     throw error
                 }
             }
 
             val output = StringBuilder()
-            conversation!!.sendMessageAsync(prompt).collect { chunk ->
-                output.append(chunk)
-                withContext(Dispatchers.Main) {
-                    onChunk(chunk)
+            try {
+                conversation!!.sendMessageAsync(prompt).collect { chunk ->
+                    output.append(chunk)
+                    withContext(Dispatchers.Main) { onChunk(chunk) }
                 }
+            } catch (error: OutOfMemoryError) {
+                try { conversation?.close() } catch (_: Exception) { }
+                try { engine?.close() } catch (_: Exception) { }
+                conversation = null
+                engine = null
+                throw IllegalStateException(
+                    "The model ran out of memory while generating. Try a smaller model or close other apps. Your saved data is unchanged.",
+                    error
+                )
             }
             output.toString()
         }
@@ -67,10 +94,10 @@ object LocalAiEngine {
 
     suspend fun reset() = withContext(Dispatchers.IO) {
         mutex.withLock {
-            conversation?.close()
-            conversation = null
-            engine?.close()
-            engine = null
+            try { conversation?.close() } finally {
+                conversation = null
+                try { engine?.close() } finally { engine = null }
+            }
         }
     }
 }

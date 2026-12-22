@@ -1,6 +1,8 @@
 package com.rider.aidesk.ui.voice
 
 import android.content.Intent
+import android.os.Build
+import android.speech.SpeechRecognizer
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,7 +46,8 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
     val clipboard = LocalClipboardManager.current
     var transcript by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("Speech recognition availability depends on the installed Android speech service and language pack.") }
+    val onDeviceSpeechAvailable = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    var status by remember { mutableStateOf(if (onDeviceSpeechAvailable) "On-device speech recognition is available; offline processing will be preferred." else "On-device speech recognition is not confirmed. The installed speech service may require a network connection.") }
     var busy by remember { mutableStateOf(false) }
 
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -55,13 +58,14 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Voice Notes", style = MaterialTheme.typography.titleLarge)
-        Text("Record speech through your device's speech-recognition service, then organize the transcript with local AI.", style = MaterialTheme.typography.bodyMedium)
+        Text("Use the installed Android speech service, then organize the transcript with local AI. Offline recognition is only available when the device speech service and language pack support it.", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your note")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
             try { speechLauncher.launch(intent) } catch (_: Exception) { status = "No compatible speech-recognition service is available on this device." }
         }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Start speech input") }

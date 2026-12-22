@@ -57,7 +57,7 @@ fun LocalModelManagerScreen() {
                         context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
                             ?.use { cursor ->
                                 if (cursor.moveToFirst()) cursor.getString(0) else null
-                            }.orEmpty()
+                            } ?: uri.lastPathSegment.orEmpty()
                     }
                     require(displayName.endsWith(".litertlm", ignoreCase = true)) {
                         "Choose a .litertlm model file. Other file types are not accepted."

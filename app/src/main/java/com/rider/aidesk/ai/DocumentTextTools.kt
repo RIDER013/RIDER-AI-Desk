@@ -39,7 +39,27 @@ object DocumentTextTools {
                 if (score > 0) Triple(index, score, clean) else null
             }
         }
-        val selected = blocks.sortedByDescending { it.second }.take(24).sortedBy { it.first }
+        // A single unusually long PDF page or TXT paragraph must not lose a match
+        // merely because the matching text occurs after the context window.
+        val selected = blocks.mapNotNull { (index, score, block) ->
+            if (block.length <= 4_000) Triple(index, score, block)
+            else {
+                val lower = block.lowercase()
+                val firstMatch = terms.mapNotNull { term ->
+                    lower.indexOf(term).takeIf { it >= 0 }
+                }.minOrNull() ?: return@mapNotNull null
+                val pageMarker = Regex("^\\[Page \\d+\\]").find(block)?.value
+                val contentStart = pageMarker?.length ?: 0
+                val start = (firstMatch - 1_400).coerceAtLeast(contentStart)
+                val end = (start + 4_000).coerceAtMost(block.length)
+                val excerpt = if (pageMarker != null) {
+                    pageMarker + "\\n" + block.substring(start, end)
+                } else {
+                    block.substring(start, end)
+                }
+                Triple(index, score, excerpt)
+            }
+        }.sortedByDescending { it.second }.take(24).sortedBy { it.first }
         if (selected.isEmpty()) return text.take(MAX_CONTEXT_CHARS)
 
         val result = StringBuilder()

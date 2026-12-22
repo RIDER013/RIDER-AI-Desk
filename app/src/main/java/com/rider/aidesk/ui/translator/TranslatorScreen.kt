@@ -22,12 +22,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.LocalAiEngine
+import com.rider.aidesk.data.chat.ChatDatabase
+import com.rider.aidesk.data.saved.SavedItemEntity
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 @Composable
 fun TranslatorScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val database = remember { ChatDatabase.getInstance(context) }
+    val clipboard = LocalClipboardManager.current
     var source by remember { mutableStateOf("Auto-detect") }
     var target by remember { mutableStateOf("English") }
     var input by remember { mutableStateOf("") }
@@ -64,6 +72,15 @@ fun TranslatorScreen(modifier: Modifier = Modifier) {
         if (result.isNotBlank()) {
             Text("TRANSLATION", style = MaterialTheme.typography.labelLarge)
             Text(result, modifier = Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(result)); status = "Copied to clipboard." }) { Text("Copy") }
+                Button(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { database.savedItemDao().insert(SavedItemEntity(type = "translation", title = source + " to " + target, content = result, createdAt = System.currentTimeMillis())) }
+                        status = "Translation saved on this device."
+                    }
+                }) { Text("Save translation") }
+            }
         }
     }
 }

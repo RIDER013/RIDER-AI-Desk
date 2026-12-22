@@ -37,6 +37,7 @@ import com.rider.aidesk.ui.models.LocalModelManagerScreen
 import com.rider.aidesk.ui.writing.WritingStudioScreen
 import com.rider.aidesk.ui.voice.VoiceNotesScreen
 import com.rider.aidesk.ui.translator.TranslatorScreen
+import com.rider.aidesk.ui.saved.SavedItemsScreen
 
 private data class DeskTool(val title: String, val subtitle: String, val symbol: String, val detail: String)
 
@@ -46,7 +47,8 @@ private val deskTools = listOf(
     DeskTool("Writing Studio", "Write with more clarity", "✎", "Create and improve emails, messages, notes and other everyday writing."),
     DeskTool("Voice Notes", "Capture spoken ideas", "◉", "Turn speech into organized notes and concise summaries."),
     DeskTool("Translator", "Translate your text", "文", "Translate text between supported languages with local processing where available."),
-    DeskTool("Local AI Models", "Manage on-device AI", "⬡", "Check device compatibility and manage supported local AI models.")
+    DeskTool("Local AI Models", "Manage on-device AI", "⬡", "Check device compatibility and manage supported local AI models."),
+    DeskTool("Saved Items", "Your saved work in one place", "▣", "Open, copy and delete saved drafts, voice notes and translations.")
 )
 
 @Composable
@@ -120,6 +122,8 @@ private fun ToolWorkspace(tool: DeskTool, onBack: () -> Unit) {
             VoiceNotesScreen(modifier = Modifier.weight(1f).fillMaxWidth())
         } else if (tool.title == "Translator") {
             TranslatorScreen(modifier = Modifier.weight(1f).fillMaxWidth())
+        } else if (tool.title == "Saved Items") {
+            SavedItemsScreen(modifier = Modifier.weight(1f).fillMaxWidth())
         } else {
             Text(tool.detail, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))

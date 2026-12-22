@@ -74,9 +74,12 @@ object LocalAiEngine {
 
             val output = StringBuilder()
             try {
-                conversation!!.sendMessageAsync(prompt).collect { chunk ->
-                    output.append(chunk)
-                    withContext(Dispatchers.Main) { onChunk(chunk) }
+                conversation!!.sendMessageAsync(prompt).collect { message ->
+                    val chunk = message.toString()
+                    if (chunk.isNotEmpty()) {
+                        output.append(chunk)
+                        withContext(Dispatchers.Main) { onChunk(chunk) }
+                    }
                 }
             } catch (error: OutOfMemoryError) {
                 try { conversation?.close() } catch (_: Exception) { }

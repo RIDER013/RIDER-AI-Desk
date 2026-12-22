@@ -45,6 +45,7 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
     val clipboard = LocalClipboardManager.current
     var document by remember { mutableStateOf<DocumentContent?>(null) }
     var question by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
     var response by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Import a PDF or TXT document to begin.") }
@@ -105,6 +106,29 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(loaded.text.length.toString() + " characters extracted", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+
+            Text("Search inside document", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Find a word or phrase in all extracted pages…") },
+                singleLine = true
+            )
+            if (searchQuery.isNotBlank()) {
+                val matches = findDocumentMatches(loaded.text, searchQuery)
+                Text(
+                    if (matches.isEmpty()) "No matching text found in the extracted document."
+                    else "${matches.size} matching excerpt(s) found",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                matches.forEach { match ->
+                    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Text(match, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
 
@@ -178,4 +202,25 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+
+private fun findDocumentMatches(text: String, query: String): List<String> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return emptyList()
+    val matches = mutableListOf<String>()
+    var from = 0
+    while (matches.size < 30) {
+        val index = text.indexOf(needle, from, ignoreCase = true)
+        if (index < 0) break
+        val start = (index - 100).coerceAtLeast(0)
+        val end = (index + needle.length + 140).coerceAtMost(text.length)
+        val excerpt = text.substring(start, end).replace(Regex("\\s+"), " ").trim()
+        val pageStart = text.lastIndexOf("[Page ", index).takeIf { it >= 0 }
+        val pageEnd = pageStart?.let { text.indexOf(']', it) } ?: -1
+        val pageLabel = if (pageStart != null && pageEnd > pageStart) text.substring(pageStart, pageEnd + 1) else "Text excerpt"
+        matches += "$pageLabel • $excerpt"
+        from = index + needle.length.coerceAtLeast(1)
+    }
+    return matches
 }

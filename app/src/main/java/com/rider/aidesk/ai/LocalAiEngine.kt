@@ -25,7 +25,8 @@ object LocalAiEngine {
     private var conversation: Conversation? = null
 
     fun modelFile(context: Context): File =
-        File(context.applicationContext.filesDir, MODEL_FILE_NAME)
+        LocalModelStore.activeFile(context)
+            ?: File(context.applicationContext.filesDir, MODEL_FILE_NAME)
 
     suspend fun generate(
         context: Context,

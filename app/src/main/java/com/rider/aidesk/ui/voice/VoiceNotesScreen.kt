@@ -1,0 +1,78 @@
+package com.rider.aidesk.ui.voice
+
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.rider.aidesk.ai.LocalAiEngine
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+@Composable
+fun VoiceNotesScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var transcript by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Speech recognition availability depends on the installed Android speech service and language pack.") }
+    var busy by remember { mutableStateOf(false) }
+
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) { transcript = if (transcript.isBlank()) spoken else "$transcript\n$spoken"; status = "Transcription received. You can edit it before organizing." }
+        else if (result.resultCode != android.app.Activity.RESULT_CANCELED) status = "No speech text was returned."
+    }
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Voice Notes", style = MaterialTheme.typography.titleLarge)
+        Text("Record speech through your device's speech-recognition service, then organize the transcript with local AI.", style = MaterialTheme.typography.bodyMedium)
+        Button(onClick = {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your note")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            }
+            try { speechLauncher.launch(intent) } catch (_: Exception) { status = "No compatible speech-recognition service is available on this device." }
+        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Start speech input") }
+        OutlinedTextField(value = transcript, onValueChange = { transcript = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Transcript (editable)") }, minLines = 5, enabled = !busy)
+        Button(onClick = {
+            val prompt = "Turn this transcript into a clear, structured note. Add a short title and bullet points. Preserve all facts and mark unclear details rather than guessing.\n\n$transcript"
+            scope.launch {
+                busy = true; note = ""
+                try { note = LocalAiEngine.generate(context, prompt) { note += it }; status = "Note organized on device." }
+                catch (e: Exception) { status = e.message ?: "Could not organize the note." }
+                finally { busy = false }
+            }
+        }, enabled = transcript.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Organizing…" else "Organize with AI") }
+        if (busy) CircularProgressIndicator()
+        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (note.isNotBlank()) {
+            Text("ORGANIZED NOTE", style = MaterialTheme.typography.labelLarge)
+            Text(note, modifier = Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodyLarge)
+            TextButton(onClick = { transcript = ""; note = ""; status = "Ready for a new note." }) { Text("Clear note") }
+        }
+    }
+}

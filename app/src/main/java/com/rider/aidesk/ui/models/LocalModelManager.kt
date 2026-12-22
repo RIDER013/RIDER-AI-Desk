@@ -124,7 +124,7 @@ fun LocalModelManagerScreen() {
                 Spacer(Modifier.height(4.dp))
                 Text(device.recommendation, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 Text(device.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { device = readDeviceCompatibility(context) }, enabled = !importing) { Text("Refresh device check") }
+                OutlinedButton(onClick = { device = readDeviceCompatibility(context) }, enabled = !importing && !validating) { Text("Refresh device check") }
             }
         }
 
@@ -138,7 +138,7 @@ fun LocalModelManagerScreen() {
                 } else {
                     Text("Import a model file from your device. The app does not silently download large model files.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !importing, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !importing && !validating, modifier = Modifier.fillMaxWidth()) {
                     Text(if (importing) "Importing…" else if (modelInstalled) "Replace model" else "Import .litertlm model")
                 }
                 if (importing) CircularProgressIndicator()

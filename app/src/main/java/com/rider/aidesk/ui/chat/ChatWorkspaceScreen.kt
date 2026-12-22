@@ -261,7 +261,8 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
                     savedItems.forEach { item ->
                         androidx.compose.material3.TextButton(
                             onClick = {
-                                input = if (input.isBlank()) item.content else input + "\\n\\n" + item.content
+                                val excerpt = item.content.take(12_000) + if (item.content.length > 12_000) "\\n\\n[Saved item excerpt truncated]" else ""
+                                input = if (input.isBlank()) excerpt else input + "\n\n" + excerpt
                                 savedPickerOpen = false
                             }
                         ) { Text(item.title, maxLines = 2) }

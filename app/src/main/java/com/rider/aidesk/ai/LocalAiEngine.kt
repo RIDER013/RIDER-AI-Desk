@@ -48,18 +48,24 @@ object LocalAiEngine {
             if (engine == null || conversation == null) {
                 var candidate: Engine? = null
                 try {
-                    candidate = Engine(
-                        EngineConfig(
-                            modelPath = model.absolutePath,
-                            cacheDir = appContext.cacheDir.absolutePath
+                    if (engine == null) {
+                        candidate = Engine(
+                            EngineConfig(
+                                modelPath = model.absolutePath,
+                                cacheDir = appContext.cacheDir.absolutePath
+                            )
                         )
-                    )
-                    candidate.initialize()
-                    val candidateConversation = candidate.createConversation()
-                    engine = candidate
-                    conversation = candidateConversation
+                        candidate.initialize()
+                        engine = candidate
+                        candidate = null
+                    }
+                    if (conversation == null) {
+                        conversation = engine!!.createConversation()
+                    }
                 } catch (error: OutOfMemoryError) {
                     try { candidate?.close() } catch (_: Exception) { }
+                    try { conversation?.close() } catch (_: Exception) { }
+                    try { engine?.close() } catch (_: Exception) { }
                     engine = null
                     conversation = null
                     throw IllegalStateException(
@@ -68,6 +74,10 @@ object LocalAiEngine {
                     )
                 } catch (error: Exception) {
                     try { candidate?.close() } catch (_: Exception) { }
+                    try { conversation?.close() } catch (_: Exception) { }
+                    try { engine?.close() } catch (_: Exception) { }
+                    engine = null
+                    conversation = null
                     throw error
                 }
             }

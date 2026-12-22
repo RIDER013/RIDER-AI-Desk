@@ -9,6 +9,9 @@ interface SavedItemDao {
     @Insert
     suspend fun insert(item: SavedItemEntity): Long
 
+    @Query("SELECT * FROM saved_items ORDER BY createdAt DESC")
+    suspend fun getAll(): List<SavedItemEntity>
+
     @Query("SELECT * FROM saved_items WHERE type = :type ORDER BY createdAt DESC")
     suspend fun getByType(type: String): List<SavedItemEntity>
 
@@ -17,4 +20,7 @@ interface SavedItemDao {
 
     @Query("DELETE FROM saved_items WHERE type = :type")
     suspend fun deleteByType(type: String)
+
+    @Query("DELETE FROM saved_items")
+    suspend fun clear()
 }

@@ -62,7 +62,7 @@ fun TranslatorScreen(modifier: Modifier = Modifier) {
             val prompt = "Translate the following text from $source into $target. Preserve meaning, tone and formatting. Return only the translation. If source is Auto-detect, identify it yourself.\n\n$input"
             scope.launch {
                 busy = true; result = ""
-                try { result = LocalAiEngine.generate(context, prompt) { result += it }; status = "Translation completed on device." }
+                try { LocalAiEngine.generate(context, prompt) { result += it }; status = "Translation completed on device." }
                 catch (e: Exception) { status = e.message ?: "Translation failed." }
                 finally { busy = false }
             }

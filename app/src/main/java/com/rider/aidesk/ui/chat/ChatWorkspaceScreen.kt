@@ -222,10 +222,57 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
             Text(if (busy) "Generating…" else "Send message")
         }
     }
+
+    if (historyOpen) {
+        AlertDialog(
+            onDismissRequest = { historyOpen = false },
+            title = { Text("Chat history") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (sessions.isEmpty()) {
+                        Text("No saved chats yet.")
+                    } else {
+                        sessions.forEach { session ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = { sessionId = session.id; historyOpen = false },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(session.title, maxLines = 1) }
+                                androidx.compose.material3.TextButton(onClick = {
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            database.chatDao().clearSession(session.id)
+                                            database.chatDao().deleteSession(session.id)
+                                        }
+                                        sessions.remove(session)
+                                        if (sessionId == session.id) {
+                                            val next = sessions.firstOrNull()
+                                            if (next != null) {
+                                                sessionId = next.id
+                                            } else {
+                                                val fresh = ChatSessionEntity(UUID.randomUUID().toString(), "New chat", System.currentTimeMillis())
+                                                withContext(Dispatchers.IO) { database.chatDao().insertSession(fresh) }
+                                                sessions.add(fresh)
+                                                sessionId = fresh.id
+                                            }
+                                        }
+                                    }
+                                }) { Text("Delete") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { historyOpen = false }) { Text("Close") }
+            }
+        )
+    }
 }
 
 @Composable
 private fun MessageCard(message: ChatMessageEntity) {
+    val clipboard = LocalClipboardManager.current
     val isUser = message.role == "user"
     Card(
         modifier = Modifier.fillMaxWidth(),

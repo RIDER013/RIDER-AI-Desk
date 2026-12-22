@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.DocumentAiRepository
 import com.rider.aidesk.data.document.DocumentContent
 import com.rider.aidesk.data.document.DocumentExtractor
+import com.rider.aidesk.data.chat.ChatDatabase
+import com.rider.aidesk.data.saved.SavedItemEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 @Composable
@@ -189,10 +193,29 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                     Text("RIDER AI", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text(response, style = MaterialTheme.typography.bodyMedium)
-                    androidx.compose.material3.TextButton(onClick = {
-                        clipboard.setText(AnnotatedString(response))
-                        status = "Copied to clipboard."
-                    }) { Text("Copy result") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.TextButton(onClick = {
+                            clipboard.setText(AnnotatedString(response))
+                            status = "Copied to clipboard."
+                        }) { Text("Copy result") }
+                        androidx.compose.material3.TextButton(onClick = {
+                            val savedResponse = response
+                            val title = document?.name?.let { "AI result: $it" } ?: "Document AI result"
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    ChatDatabase.getInstance(context).savedItemDao().insert(
+                                        SavedItemEntity(
+                                            type = "document",
+                                            title = title,
+                                            content = savedResponse,
+                                            createdAt = System.currentTimeMillis()
+                                        )
+                                    )
+                                }
+                                status = "Document result saved on this device."
+                            }
+                        }) { Text("Save result") }
+                    }
                 }
             }
         }

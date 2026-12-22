@@ -31,12 +31,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.rider.aidesk.ui.chat.ChatWorkspaceScreen
 import com.rider.aidesk.ui.models.LocalModelManagerScreen
 
 private data class DeskTool(val title: String, val subtitle: String, val symbol: String, val detail: String)
 
 private val deskTools = listOf(
-    DeskTool("AI Chat", "Ask, explore and think", "✦", "Chat with your on-device AI assistant. Chat history will be stored locally."),
+    DeskTool("AI Chat", "Ask, explore and think", "✦", "Chat privately with your on-device AI assistant."),
     DeskTool("Document AI", "Understand your files", "▤", "Import PDF or text documents, create summaries and ask questions about their content."),
     DeskTool("Writing Studio", "Write with more clarity", "✎", "Create and improve emails, messages, notes and other everyday writing."),
     DeskTool("Voice Notes", "Capture spoken ideas", "◉", "Turn speech into organized notes and concise summaries."),
@@ -81,7 +82,7 @@ private fun Dashboard(onToolSelected: (String) -> Unit) {
                     Box(modifier = Modifier.size(46.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                         Text(tool.symbol, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                     }
-                    Column(modifier = Modifier.weight(1f).padding(start = 14.dp)) {
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
                         Text(tool.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(3.dp))
                         Text(tool.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -100,16 +101,15 @@ private fun Dashboard(onToolSelected: (String) -> Unit) {
 private fun ToolWorkspace(tool: DeskTool, onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
         TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) { Text("‹  Back to Desk") }
-        Spacer(Modifier.height(20.dp))
-        Text(tool.symbol, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(tool.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text(tool.detail, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (tool.title == "Local AI Models") {
-            Spacer(Modifier.height(18.dp))
+        if (tool.title == "AI Chat") {
+            ChatWorkspaceScreen(modifier = Modifier.weight(1f).fillMaxWidth())
+        } else if (tool.title == "Local AI Models") {
             LocalModelManagerScreen()
         } else {
+            Text(tool.detail, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(18.dp)) {

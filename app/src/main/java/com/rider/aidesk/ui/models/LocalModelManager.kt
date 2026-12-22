@@ -1,8 +1,6 @@
 package com.rider.aidesk.ui.models
 
 import android.net.Uri
-import android.os.Environment
-import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,11 +31,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.LocalAiEngine
+import com.rider.aidesk.ai.LocalModelEntry
+import com.rider.aidesk.ai.LocalModelStore
 import com.rider.aidesk.device.readDeviceCompatibility
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.Locale
 
 @Composable
@@ -44,71 +44,25 @@ fun LocalModelManagerScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var device by remember { mutableStateOf(readDeviceCompatibility(context)) }
-    var modelInstalled by remember { mutableStateOf(LocalAiEngine.modelFile(context).isFile) }
-    var modelBytes by remember { mutableStateOf(LocalAiEngine.modelFile(context).takeIf { it.isFile }?.length() ?: 0L) }
+    var models by remember { mutableStateOf(LocalModelStore.list(context)) }
     var importing by remember { mutableStateOf(false) }
     var validating by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Import a compatible LiteRT-LM .litertlm model. Model downloads are not bundled with this app.") }
+    var status by remember { mutableStateOf("Import compatible .litertlm files to keep a private on-device model library.") }
+
+    fun refreshModels() { models = LocalModelStore.list(context) }
 
     val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                importing = true
-                status = "Copying model into private app storage…"
-                try {
-                    val displayName = withContext(Dispatchers.IO) {
-                        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
-                            ?.use { cursor ->
-                                if (cursor.moveToFirst()) cursor.getString(0) else null
-                            } ?: uri.lastPathSegment.orEmpty()
-                    }
-                    require(displayName.endsWith(".litertlm", ignoreCase = true)) {
-                        "Choose a .litertlm model file. Other file types are not accepted."
-                    }
-                    val sourceBytes = withContext(Dispatchers.IO) {
-                        context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
-                            ?.use { cursor ->
-                                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else -1L
-                            } ?: -1L
-                    }
-                    val freeBytes = withContext(Dispatchers.IO) {
-                        StatFs(Environment.getDataDirectory().absolutePath).availableBytes
-                    }
-                    require(sourceBytes <= 0L || sourceBytes + 256L * 1024L * 1024L <= freeBytes) {
-                        "Not enough free storage to safely import this model. Free some space and try again."
-                    }
-                    val bytes = withContext(Dispatchers.IO) {
-                        val destination = LocalAiEngine.modelFile(context)
-                        val temporary = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.partial")
-                        val backup = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.backup")
-                        context.contentResolver.openInputStream(uri)?.use { source ->
-                            temporary.outputStream().use { target -> source.copyTo(target) }
-                        } ?: error("Could not open the selected model file.")
-                        check(temporary.isFile && temporary.length() > 0L) { "The selected model file is empty." }
-                        if (backup.exists()) backup.delete()
-                        val hadPrevious = destination.exists()
-                        if (hadPrevious) check(destination.renameTo(backup)) {
-                            temporary.delete()
-                            "Could not preserve the previous model file."
-                        }
-                        if (!temporary.renameTo(destination)) {
-                            if (hadPrevious) backup.renameTo(destination)
-                            temporary.delete()
-                            error("Could not finish saving the model file. The previous model was preserved.")
-                        }
-                        backup.delete()
-                        destination.length()
-                    }
-                    LocalAiEngine.reset()
-                    modelBytes = bytes
-                    modelInstalled = true
-                    status = "Model imported. File format and hardware compatibility will be confirmed when LiteRT-LM initializes it."
-                } catch (error: Exception) {
-                    status = error.message ?: "Model import failed."
-                } finally {
-                    importing = false
-                }
-            }
+        if (uri != null) scope.launch {
+            importing = true
+            status = "Importing model into private app storage…"
+            try {
+                val imported = withContext(Dispatchers.IO) { LocalModelStore.import(context, uri) }
+                LocalAiEngine.reset()
+                refreshModels()
+                status = "${imported.displayName} imported and selected. Runtime compatibility still needs testing."
+            } catch (error: Exception) {
+                status = error.message ?: "Model import failed."
+            } finally { importing = false }
         }
     }
 
@@ -128,48 +82,69 @@ fun LocalModelManagerScreen() {
             }
         }
 
-        Text("Model manager", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (modelInstalled) "AI model file installed" else "No AI model installed", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (modelInstalled) {
-                    InfoRow("Model file size", "${(modelBytes.toDouble() / 1_073_741_824.0).formatOne()} GB")
-                    Text("Stored in private app storage. Replacing the model resets the current inference engine.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text("Import a model file from your device. The app does not silently download large model files.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !importing && !validating, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (importing) "Importing…" else if (modelInstalled) "Replace model" else "Import .litertlm model")
-                }
-                if (importing) CircularProgressIndicator()
-                OutlinedButton(
-                    onClick = {
-                        scope.launch {
-                            validating = true
-                            status = "Testing model initialization with LiteRT-LM…"
-                            try {
-                                LocalAiEngine.validateModel(context)
-                                status = "Model initialized successfully. This confirms runtime loading, but generation speed and long prompts still depend on device memory."
-                            } catch (error: Exception) {
-                                status = error.message ?: "Model compatibility test failed."
-                            } finally {
-                                validating = false
-                            }
+        Text("Private model library", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text("Keep multiple .litertlm files, switch the active model, and remove unused inactive models.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !importing && !validating, modifier = Modifier.fillMaxWidth()) {
+            Text(if (importing) "Importing…" else "Import another .litertlm model")
+        }
+        if (importing) CircularProgressIndicator()
+        if (models.isEmpty()) {
+            Text("No model files imported yet.")
+        } else {
+            models.forEach { model ->
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(model.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (model.isActive) Text("ACTIVE", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                         }
-                    },
-                    enabled = modelInstalled && !importing && !validating,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (validating) "Testing model…" else "Test model compatibility") }
-                if (validating) CircularProgressIndicator()
-                Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        InfoRow("File size", "${(model.sizeBytes.toDouble() / 1_073_741_824.0).formatOne()} GB")
+                        if (!model.isActive) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = {
+                                    if (LocalModelStore.select(context, model.fileName)) {
+                                        scope.launch { LocalAiEngine.reset(); refreshModels(); status = "${model.displayName} selected. Test compatibility before use." }
+                                    }
+                                }, enabled = !importing && !validating) { Text("Select model") }
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            val deleted = withContext(Dispatchers.IO) { LocalModelStore.delete(context, model.fileName) }
+                                            refreshModels()
+                                            status = if (deleted) "Inactive model deleted." else "Could not delete model file."
+                                        } catch (error: Exception) { status = error.message ?: "Delete failed." }
+                                    }
+                                }, enabled = !importing && !validating) { Text("Delete") }
+                            }
+                        } else {
+                            Text("The active model cannot be deleted. Select another model first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
         }
-        Text("Compatibility guidance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(
-            "RAM and storage are preliminary checks only. The model's architecture, quantization, supported acceleration and runtime memory use determine actual compatibility. This app does not label a model compatible until the runtime successfully initializes it.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+
+        OutlinedButton(
+            onClick = {
+                scope.launch {
+                    validating = true
+                    status = "Testing selected model initialization with LiteRT-LM…"
+                    try {
+                        LocalAiEngine.validateModel(context)
+                        status = "Selected model initialized successfully. This confirms loading, not generation quality or speed."
+                    } catch (error: Exception) {
+                        status = error.message ?: "Model compatibility test failed."
+                    } finally { validating = false }
+                }
+            },
+            enabled = models.any { it.isActive } && !importing && !validating,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (validating) "Testing model…" else "Test active model compatibility") }
+        if (validating) CircularProgressIndicator()
+        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Text("Model downloads are not built in. Import files you already have; the app has no internet permission and does not contact model-hosting services.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("RAM and storage are preliminary checks. Actual compatibility depends on model architecture, quantization, acceleration support and runtime memory use.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -50,9 +50,12 @@ object DocumentAiRepository {
             .distinct()
         if (terms.isEmpty()) return text.take(MAX_CONTEXT_CHARS)
 
-        val blocks = Regex("(?=\\[Page \\d+\\])|\\n\\s*\\n")
-            .split(text)
-            .mapIndexedNotNull { index, block ->
+        // Keep each PDF page marker attached to its page text so retrieved passages retain citations.
+        val blocks = (if (text.contains("[Page ")) {
+            Regex("(?=\\[Page \\d+\\])").split(text)
+        } else {
+            text.split(Regex("\\n\\s*\\n"))
+        }).mapIndexedNotNull { index, block ->
                 val clean = block.trim()
                 if (clean.isEmpty()) null
                 else {

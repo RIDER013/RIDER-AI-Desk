@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -63,18 +65,23 @@ fun LocalModelManagerScreen() {
                     val bytes = withContext(Dispatchers.IO) {
                         val destination = LocalAiEngine.modelFile(context)
                         val temporary = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.partial")
+                        val backup = File(context.filesDir, "${LocalAiEngine.MODEL_FILE_NAME}.backup")
                         context.contentResolver.openInputStream(uri)?.use { source ->
                             temporary.outputStream().use { target -> source.copyTo(target) }
                         } ?: error("Could not open the selected model file.")
                         check(temporary.isFile && temporary.length() > 0L) { "The selected model file is empty." }
-                        if (destination.exists() && !destination.delete()) {
+                        if (backup.exists()) backup.delete()
+                        val hadPrevious = destination.exists()
+                        if (hadPrevious) check(destination.renameTo(backup)) {
                             temporary.delete()
-                            error("Could not replace the previous model file.")
+                            "Could not preserve the previous model file."
                         }
-                        check(temporary.renameTo(destination)) {
+                        if (!temporary.renameTo(destination)) {
+                            if (hadPrevious) backup.renameTo(destination)
                             temporary.delete()
-                            "Could not finish saving the model file."
+                            error("Could not finish saving the model file. The previous model was preserved.")
                         }
+                        backup.delete()
                         destination.length()
                     }
                     LocalAiEngine.reset()
@@ -90,7 +97,7 @@ fun LocalModelManagerScreen() {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Device compatibility", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {

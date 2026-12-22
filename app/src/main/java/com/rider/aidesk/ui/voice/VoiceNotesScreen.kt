@@ -27,6 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.LocalAiEngine
+import com.rider.aidesk.data.chat.ChatDatabase
+import com.rider.aidesk.data.saved.SavedItemEntity
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -34,6 +40,8 @@ import java.util.Locale
 fun VoiceNotesScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val database = remember { ChatDatabase.getInstance(context) }
+    val clipboard = LocalClipboardManager.current
     var transcript by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Speech recognition availability depends on the installed Android speech service and language pack.") }
@@ -72,6 +80,15 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
         if (note.isNotBlank()) {
             Text("ORGANIZED NOTE", style = MaterialTheme.typography.labelLarge)
             Text(note, modifier = Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(note)); status = "Copied to clipboard." }) { Text("Copy") }
+                Button(onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { database.savedItemDao().insert(SavedItemEntity(type = "voice", title = "Voice note", content = note, createdAt = System.currentTimeMillis())) }
+                        status = "Voice note saved on this device."
+                    }
+                }) { Text("Save voice note") }
+            }
             TextButton(onClick = { transcript = ""; note = ""; status = "Ready for a new note." }) { Text("Clear note") }
         }
     }

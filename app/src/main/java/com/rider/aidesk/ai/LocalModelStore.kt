@@ -1,6 +1,8 @@
 package com.rider.aidesk.ai
 
 import android.content.Context
+import android.os.Environment
+import android.os.StatFs
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
@@ -68,6 +70,15 @@ object LocalModelStore {
         } ?: uri.lastPathSegment.orEmpty()
         require(displayName.endsWith(".litertlm", ignoreCase = true)) {
             "Choose a .litertlm model file."
+        }
+        val sourceBytes = appContext.contentResolver.query(
+            uri, arrayOf(OpenableColumns.SIZE), null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else -1L
+        } ?: -1L
+        val freeBytes = StatFs(Environment.getDataDirectory().absolutePath).availableBytes
+        require(sourceBytes <= 0L || sourceBytes + 256L * 1024L * 1024L <= freeBytes) {
+            "Not enough free storage to safely import this model. Free some space and try again."
         }
         val directory = directory(appContext)
         val base = displayName.substringBeforeLast('.')

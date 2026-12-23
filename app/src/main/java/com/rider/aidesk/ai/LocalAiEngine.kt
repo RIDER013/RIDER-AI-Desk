@@ -75,6 +75,8 @@ object LocalAiEngine {
             gpuFailure = error
         } catch (error: OutOfMemoryError) {
             gpuFailure = error
+        } catch (error: LinkageError) {
+            gpuFailure = error
         }
 
         try {
@@ -82,6 +84,8 @@ object LocalAiEngine {
         } catch (error: Exception) {
             throw initializationFailure(gpuFailure, error)
         } catch (error: OutOfMemoryError) {
+            throw initializationFailure(gpuFailure, error)
+        } catch (error: LinkageError) {
             throw initializationFailure(gpuFailure, error)
         }
     }

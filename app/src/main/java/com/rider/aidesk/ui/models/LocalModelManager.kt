@@ -99,7 +99,7 @@ fun LocalModelManagerScreen() {
         }
 
         Text("Download a model", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text("Paste a direct HTTPS link ending in .litertlm. Use a model source you trust. Downloads are optional; chat and other AI features still work locally after a model is installed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Paste a direct HTTPS link ending in .litertlm. Use a model source you trust. To update a model, download its newer file; the previous version stays in your library until you delete it. Downloads are optional; AI processing stays local after installation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
             value = downloadUrl,
             onValueChange = { downloadUrl = it },

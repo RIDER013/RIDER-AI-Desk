@@ -106,6 +106,93 @@ object LocalModelStore {
         return LocalModelEntry(target.name, base, target.length(), true)
     }
 
+    suspend fun download(
+        context: Context,
+        sourceUrl: String,
+        expectedSha256: String,
+        onProgress: (Long, Long) -> Unit
+    ): LocalModelEntry = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val parsedUrl = java.net.URL(sourceUrl.trim())
+        require(parsedUrl.protocol.equals("https", true)) { "Model downloads require a secure HTTPS link." }
+        require(expectedSha256.isBlank() || expectedSha256.matches(Regex("[A-Fa-f0-9]{64}"))) {
+            "SHA-256 must contain exactly 64 hexadecimal characters."
+        }
+
+        val appContext = context.applicationContext
+        val connection = (parsedUrl.openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "RIDER-AI-Desk/1.0")
+        }
+        val directory = directory(appContext)
+        var temporary: File? = null
+        try {
+            connection.connect()
+            require(connection.responseCode in 200..299) {
+                "Model host returned HTTP ${connection.responseCode}."
+            }
+            require(connection.url.protocol.equals("https", true)) {
+                "The model host redirected to an insecure connection. Download stopped."
+            }
+            val fileName = java.net.URL(connection.url.toString()).path.substringAfterLast('/')
+            require(fileName.endsWith(".litertlm", ignoreCase = true)) {
+                "The download link must point directly to a .litertlm file."
+            }
+            val safeBase = fileName.substringBeforeLast('.')
+                .replace(Regex("[^A-Za-z0-9._-]+"), "-")
+                .trim('-', '.', '_')
+                .take(48)
+                .ifBlank { "downloaded-model" }
+            val totalBytes = connection.contentLengthLong
+            val freeBytes = StatFs(Environment.getDataDirectory().absolutePath).availableBytes
+            require(totalBytes <= 0L || totalBytes <= freeBytes - 256L * 1024L * 1024L) {
+                "Not enough free storage for this model and a safety buffer."
+            }
+
+            var target = File(directory, "$safeBase.litertlm")
+            var suffix = 2
+            while (target.exists()) {
+                target = File(directory, "$safeBase-$suffix.litertlm")
+                suffix++
+            }
+            temporary = File(directory, target.name + ".partial")
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            var received = 0L
+            connection.inputStream.use { input ->
+                temporary.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(1024 * 1024)
+                    while (true) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        received += count
+                        val currentFree = StatFs(Environment.getDataDirectory().absolutePath).availableBytes
+                        require(received <= currentFree - 256L * 1024L * 1024L) {
+                            "Storage became too low during download. Partial data was discarded."
+                        }
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                        onProgress(received, totalBytes)
+                    }
+                }
+            }
+            check(received > 0L) { "The downloaded model file is empty." }
+            require(totalBytes <= 0L || received == totalBytes) { "The download was incomplete. Please retry." }
+            val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+            require(expectedSha256.isBlank() || actualSha256.equals(expectedSha256.trim(), true)) {
+                "SHA-256 verification failed. The downloaded file was discarded."
+            }
+            check(temporary.renameTo(target)) { "Could not save the downloaded model." }
+            preferences(appContext).edit().putString(ACTIVE_KEY, target.name).apply()
+            LocalModelEntry(target.name, safeBase, target.length(), true)
+        } finally {
+            temporary?.takeIf { it.exists() }?.delete()
+            connection.disconnect()
+        }
+    }
+
     fun select(context: Context, fileName: String): Boolean {
         if (fileName.contains('/') || fileName.contains('\\')) return false
         val file = File(directory(context), fileName)

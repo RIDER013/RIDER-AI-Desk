@@ -29,21 +29,33 @@ object LocalModelStore {
 
     fun activeFile(context: Context): File? {
         val dir = directory(context)
-        val selected = preferences(context).getString(ACTIVE_KEY, null)
-        if (!selected.isNullOrBlank()) {
+        val prefs = preferences(context)
+        val selected = prefs.getString(ACTIVE_KEY, null)
+        if (!selected.isNullOrBlank() && !selected.contains('/') && !selected.contains('\\\\')) {
             val candidate = File(dir, selected)
             if (candidate.isFile && candidate.length() > 0L) return candidate
         }
+
         val legacy = File(context.applicationContext.filesDir, LocalAiEngine.MODEL_FILE_NAME)
         if (legacy.isFile && legacy.length() > 0L) {
             val migrated = File(dir, LocalAiEngine.MODEL_FILE_NAME)
-            if (!migrated.exists() && legacy.renameTo(migrated)) {
-                preferences(context).edit().putString(ACTIVE_KEY, migrated.name).apply()
+            if (migrated.isFile && migrated.length() > 0L) {
+                prefs.edit().putString(ACTIVE_KEY, migrated.name).apply()
+                return migrated
+            }
+            if (legacy.renameTo(migrated)) {
+                prefs.edit().putString(ACTIVE_KEY, migrated.name).apply()
                 return migrated
             }
             return legacy
         }
-        return null
+
+        val fallback = dir.listFiles()
+            .orEmpty()
+            .filter { it.isFile && it.extension.equals("litertlm", true) && it.length() > 0L }
+            .minByOrNull { it.name.lowercase(Locale.ROOT) }
+        if (fallback != null) prefs.edit().putString(ACTIVE_KEY, fallback.name).apply()
+        return fallback
     }
 
     fun list(context: Context): List<LocalModelEntry> {
@@ -115,7 +127,8 @@ object LocalModelStore {
     ): LocalModelEntry = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val parsedUrl = java.net.URL(sourceUrl.trim())
         require(parsedUrl.protocol.equals("https", true)) { "Model downloads require a secure HTTPS link." }
-        require(expectedSha256.isBlank() || expectedSha256.matches(Regex("[A-Fa-f0-9]{64}"))) {
+        val expectedHash = expectedSha256.trim()
+        require(expectedHash.isBlank() || expectedHash.matches(Regex("[A-Fa-f0-9]{64}"))) {
             "SHA-256 must contain exactly 64 hexadecimal characters."
         }
 
@@ -183,7 +196,7 @@ object LocalModelStore {
             check(received > 0L) { "The downloaded model file is empty." }
             require(totalBytes <= 0L || received == totalBytes) { "The download was incomplete. Please retry." }
             val actualSha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-            require(expectedSha256.isBlank() || actualSha256.equals(expectedSha256.trim(), true)) {
+            require(expectedHash.isBlank() || actualSha256.equals(expectedHash, true)) {
                 "SHA-256 verification failed. The downloaded file was discarded."
             }
             check(partialFile.renameTo(target)) { "Could not save the downloaded model." }

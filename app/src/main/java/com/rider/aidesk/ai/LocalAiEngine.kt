@@ -15,7 +15,7 @@ import java.io.File
 
 /**
  * Owns one LiteRT-LM engine and conversation for the lifetime of the app process.
- * Engine initialization and token generation are serialized on a background dispatcher.
+ * Initialization and token generation are serialized on a background dispatcher.
  */
 object LocalAiEngine {
     const val MODEL_FILE_NAME = "rider-assistant.litertlm"
@@ -25,9 +25,66 @@ object LocalAiEngine {
     private var engine: Engine? = null
     private var conversation: Conversation? = null
 
+    @Volatile
+    private var activeBackendLabel: String = "Not initialized"
+
+    fun currentBackend(): String = activeBackendLabel
+
     fun modelFile(context: Context): File =
         LocalModelStore.activeFile(context)
             ?: File(context.applicationContext.filesDir, MODEL_FILE_NAME)
+
+    private fun initializeWithBackend(
+        model: File,
+        cacheDirectory: String,
+        backend: Backend
+    ): Engine {
+        var candidate: Engine? = null
+        try {
+            candidate = Engine(
+                EngineConfig(
+                    modelPath = model.absolutePath,
+                    backend = backend,
+                    cacheDir = cacheDirectory
+                )
+            )
+            candidate.initialize()
+            val ready = candidate
+            candidate = null
+            return ready
+        } finally {
+            try { candidate?.close() } catch (_: Exception) { }
+        }
+    }
+
+    private fun initializationFailure(gpuFailure: Throwable?, cpuFailure: Throwable): IllegalStateException {
+        val failure = IllegalStateException(
+            "The model could not initialize on GPU or CPU. Try a compatible, smaller quantized model. " +
+                "GPU: ${gpuFailure?.message ?: "not available"}; CPU: ${cpuFailure.message}",
+            cpuFailure
+        )
+        if (gpuFailure != null) failure.addSuppressed(gpuFailure)
+        return failure
+    }
+
+    private fun createEngineWithFallback(model: File, cacheDirectory: String): Pair<Engine, String> {
+        var gpuFailure: Throwable? = null
+        try {
+            return initializeWithBackend(model, cacheDirectory, Backend.GPU()) to "GPU"
+        } catch (error: Exception) {
+            gpuFailure = error
+        } catch (error: OutOfMemoryError) {
+            gpuFailure = error
+        }
+
+        try {
+            return initializeWithBackend(model, cacheDirectory, Backend.CPU()) to "CPU (fallback)"
+        } catch (error: Exception) {
+            throw initializationFailure(gpuFailure, error)
+        } catch (error: OutOfMemoryError) {
+            throw initializationFailure(gpuFailure, error)
+        }
+    }
 
     suspend fun generate(
         context: Context,
@@ -38,7 +95,7 @@ object LocalAiEngine {
             val appContext = context.applicationContext
             val model = modelFile(appContext)
             check(model.isFile && model.length() > 0L) {
-                "AI model not installed. Import a compatible .litertlm model first."
+                "AI model not installed. Import or download a compatible .litertlm model first."
             }
 
             val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -48,39 +105,31 @@ object LocalAiEngine {
             }
 
             if (engine == null || conversation == null) {
-                var candidate: Engine? = null
                 try {
                     if (engine == null) {
-                        candidate = Engine(
-                            EngineConfig(
-                                modelPath = model.absolutePath,
-                                backend = Backend.CPU(),
-                                cacheDir = appContext.cacheDir.absolutePath
-                            )
-                        )
-                        candidate.initialize()
-                        engine = candidate
-                        candidate = null
+                        val (initialized, backendLabel) = createEngineWithFallback(model, appContext.cacheDir.absolutePath)
+                        engine = initialized
+                        activeBackendLabel = backendLabel
                     }
                     if (conversation == null) {
                         conversation = engine!!.createConversation()
                     }
                 } catch (error: OutOfMemoryError) {
-                    try { candidate?.close() } catch (_: Exception) { }
                     try { conversation?.close() } catch (_: Exception) { }
                     try { engine?.close() } catch (_: Exception) { }
                     engine = null
                     conversation = null
+                    activeBackendLabel = "Not initialized"
                     throw IllegalStateException(
                         "This model needs more memory than is currently available. Try a smaller quantized model or close other apps.",
                         error
                     )
                 } catch (error: Exception) {
-                    try { candidate?.close() } catch (_: Exception) { }
                     try { conversation?.close() } catch (_: Exception) { }
                     try { engine?.close() } catch (_: Exception) { }
                     engine = null
                     conversation = null
+                    activeBackendLabel = "Not initialized"
                     throw error
                 }
             }
@@ -99,6 +148,7 @@ object LocalAiEngine {
                 try { engine?.close() } catch (_: Exception) { }
                 conversation = null
                 engine = null
+                activeBackendLabel = "Not initialized"
                 throw IllegalStateException(
                     "The model ran out of memory while generating. Try a smaller model or close other apps. Your saved data is unchanged.",
                     error
@@ -111,11 +161,13 @@ object LocalAiEngine {
         }
     }
 
-    suspend fun validateModel(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun validateModel(context: Context): String = withContext(Dispatchers.IO) {
         mutex.withLock {
             val appContext = context.applicationContext
             val model = modelFile(appContext)
-            check(model.isFile && model.length() > 0L) { "Import a .litertlm model before testing compatibility." }
+            check(model.isFile && model.length() > 0L) {
+                "Import or download a .litertlm model before testing compatibility."
+            }
 
             val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val memoryInfo = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
@@ -125,27 +177,21 @@ object LocalAiEngine {
 
             try { conversation?.close() } finally {
                 conversation = null
-                try { engine?.close() } finally { engine = null }
+                try { engine?.close() } finally {
+                    engine = null
+                    activeBackendLabel = "Not initialized"
+                }
             }
 
             var candidate: Engine? = null
             try {
-                candidate = Engine(
-                    EngineConfig(
-                        modelPath = model.absolutePath,
-                        backend = Backend.CPU(),
-                        cacheDir = appContext.cacheDir.absolutePath
-                    )
-                )
-                candidate.initialize()
+                val (initialized, backendLabel) = createEngineWithFallback(model, appContext.cacheDir.absolutePath)
+                candidate = initialized
                 candidate.createConversation().close()
                 engine = candidate
+                activeBackendLabel = backendLabel
                 candidate = null
-            } catch (error: OutOfMemoryError) {
-                throw IllegalStateException(
-                    "The model could not initialize with the available memory. Try a smaller quantized model.",
-                    error
-                )
+                backendLabel
             } finally {
                 try { candidate?.close() } catch (_: Exception) { }
             }
@@ -156,7 +202,10 @@ object LocalAiEngine {
         mutex.withLock {
             try { conversation?.close() } finally {
                 conversation = null
-                try { engine?.close() } finally { engine = null }
+                try { engine?.close() } finally {
+                    engine = null
+                    activeBackendLabel = "Not initialized"
+                }
             }
         }
     }

@@ -39,6 +39,7 @@ import com.rider.aidesk.ai.TaskExtractionRepository
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.rider.aidesk.data.document.DocumentContent
 import com.rider.aidesk.data.document.DocumentExtractor
 import com.rider.aidesk.data.chat.ChatDatabase
@@ -58,6 +59,7 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
     var response by remember { mutableStateOf("") }
     var taskResponse by remember { mutableStateOf("") }
     var ocrText by remember { mutableStateOf("") }
+    var ocrScript by remember { mutableStateOf("Latin") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Import a PDF or TXT document to begin.") }
 
@@ -70,7 +72,7 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                 var recognizer: com.google.mlkit.vision.text.TextRecognizer? = null
                 try {
                     val image = withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) }
-                    recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    recognizer = if (ocrScript == "Devanagari") {\n                        TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())\n                    } else {\n                        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)\n                    }
                     recognizer.process(image)
                         .addOnSuccessListener { result ->
                             ocrText = result.text
@@ -135,6 +137,15 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
             enabled = !busy,
             modifier = Modifier.fillMaxWidth()
         ) { Text("Extract text from image (OCR)") }
+        Text("OCR script", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Latin", "Devanagari").forEach { script ->
+                androidx.compose.material3.TextButton(
+                    onClick = { ocrScript = script },
+                    enabled = !busy
+                ) { Text(if (ocrScript == script) "✓ $script" else script) }
+            }
+        }
 
         if (ocrText.isNotBlank()) {
             Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {

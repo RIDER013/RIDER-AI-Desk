@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +31,11 @@ class WorkspaceNavigationTest {
 
         workspaces.forEach { (workspace, marker) ->
             composeRule.onNodeWithText(workspace).performClick()
-            composeRule.onNodeWithText(marker).assertIsDisplayed()
+            if (workspace == "Local AI Models") {
+                composeRule.onNodeWithText(marker).performScrollTo().assertIsDisplayed()
+            } else {
+                composeRule.onNodeWithText(marker).assertIsDisplayed()
+            }
             composeRule.onNodeWithText("‹  Back to Desk").performClick()
             composeRule.onNodeWithText("RIDER AI Desk").assertIsDisplayed()
         }
@@ -45,7 +50,7 @@ class WorkspaceNavigationTest {
 
         composeRule.onNodeWithText("Voice Notes").performClick()
         composeRule.onNodeWithText("Start speech input").assertIsDisplayed()
-        composeRule.onNodeWithText("Summarize transcript").assertIsDisplayed()
+        composeRule.onNodeWithText("Summarize transcript").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("‹  Back to Desk").performClick()
 
         composeRule.onNodeWithText("Translator").performClick()
@@ -54,9 +59,9 @@ class WorkspaceNavigationTest {
         composeRule.onNodeWithText("‹  Back to Desk").performClick()
 
         composeRule.onNodeWithText("Local AI Models").performClick()
-        composeRule.onNodeWithText("Download model").assertIsDisplayed()
-        composeRule.onNodeWithText("Import another .litertlm model").assertIsDisplayed()
-        composeRule.onNodeWithText("Test active model compatibility").assertIsDisplayed()
+        composeRule.onNodeWithText("Download model").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Import another .litertlm model").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Test active model compatibility").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("‹  Back to Desk").performClick()
 
         composeRule.onNodeWithText("AI Chat").performClick()

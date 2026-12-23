@@ -1,9 +1,6 @@
 name: Android Build
 
 on:
-  # Temporary push trigger to run the approved emulator setup validation.
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -50,7 +47,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls /dev/kvm
 
-      - name: Run API 35 emulator navigation tests
+      - name: Run API 35 emulator navigation and core workflow tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35

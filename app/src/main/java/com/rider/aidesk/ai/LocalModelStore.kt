@@ -168,8 +168,8 @@ object LocalModelStore {
         var temporary: File? = null
         try {
             connection.connect()
-            require(connection.responseCode in 200..299) {
-                "Model host returned HTTP ${connection.responseCode}."
+            require(connection.responseCode == java.net.HttpURLConnection.HTTP_OK) {
+                "Model host returned HTTP ${connection.responseCode}; a complete HTTP 200 file response is required."
             }
             require(connection.url.protocol.equals("https", true)) {
                 "The model host redirected to an insecure connection. Download stopped."

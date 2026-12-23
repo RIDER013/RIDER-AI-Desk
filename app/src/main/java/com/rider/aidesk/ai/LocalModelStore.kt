@@ -31,7 +31,7 @@ object LocalModelStore {
         val dir = directory(context)
         val prefs = preferences(context)
         val selected = prefs.getString(ACTIVE_KEY, null)
-        if (!selected.isNullOrBlank() && !selected.contains('/') && !selected.contains('\\\\')) {
+        if (!selected.isNullOrBlank() && !selected.contains('/') && !selected.contains('\\')) {
             val candidate = File(dir, selected)
             if (candidate.isFile && candidate.length() > 0L) return candidate
         }

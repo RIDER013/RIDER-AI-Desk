@@ -175,6 +175,7 @@ object LocalModelStore {
             temporary = partialFile
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             var received = 0L
+            var lastReportedBytes = 0L
             connection.inputStream.use { input ->
                 partialFile.outputStream().buffered().use { output ->
                     val buffer = ByteArray(1024 * 1024)
@@ -189,10 +190,14 @@ object LocalModelStore {
                         }
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
-                        onProgress(received, totalBytes)
+                        if (received - lastReportedBytes >= 4L * 1024L * 1024L) {
+                            onProgress(received, totalBytes)
+                            lastReportedBytes = received
+                        }
                     }
                 }
             }
+            onProgress(received, totalBytes)
             check(received > 0L) { "The downloaded model file is empty." }
             require(totalBytes <= 0L || received == totalBytes) { "The download was incomplete. Please retry." }
             val actualSha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }

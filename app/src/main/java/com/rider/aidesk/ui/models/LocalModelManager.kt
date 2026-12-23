@@ -134,7 +134,7 @@ fun LocalModelManagerScreen() {
                         }
                         LocalAiEngine.reset()
                         refreshModels()
-                        status = "${downloaded.displayName} downloaded, verified and selected. Test model compatibility before use."
+                        status = "${downloaded.displayName} downloaded and selected. SHA-256 was checked if you supplied one; test model compatibility before use."
                     } catch (_: CancellationException) {
                         status = "Model download cancelled. Partial data was discarded."
                     } catch (error: Exception) {

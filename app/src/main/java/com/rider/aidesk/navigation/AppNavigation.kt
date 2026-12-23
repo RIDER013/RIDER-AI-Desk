@@ -126,6 +126,8 @@ private fun ToolWorkspace(tool: DeskTool, onBack: () -> Unit) {
             TranslatorScreen(modifier = Modifier.weight(1f).fillMaxWidth())
         } else if (tool.title == "Saved Items") {
             SavedItemsScreen(modifier = Modifier.weight(1f).fillMaxWidth())
+        } else if (tool.title == "Task Extractor") {
+            TaskExtractionScreen(modifier = Modifier.weight(1f).fillMaxWidth())
         } else {
             Text(tool.detail, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(24.dp))

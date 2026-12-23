@@ -45,6 +45,7 @@ class WorkspaceNavigationTest {
     fun addedOcrAudioAndTaskFeaturesAreVisible() {
         composeRule.onNodeWithText("Document AI").performClick()
         composeRule.onNodeWithText("Extract text from image (OCR)").assertIsDisplayed()
+        composeRule.onNodeWithText("Devanagari").assertIsDisplayed()
         composeRule.onNodeWithText("‹  Back to Desk").performClick()
 
         composeRule.onNodeWithText("Voice Notes").performClick()

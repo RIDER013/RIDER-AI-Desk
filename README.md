@@ -36,7 +36,7 @@
 
 ## Build
 
-Open the project in Android Studio with JDK 17 and Android SDK 36, then build the app module. GitHub Actions is manual-only during feature development. After all planned features and code review are complete, start the workflow from the Actions tab; it runs the JVM unit tests, builds the debug APK, and launches an API 35 Android emulator to run workspace navigation smoke tests with `gradle connectedDebugAndroidTest`.
+Open the project in Android Studio with JDK 17 and Android SDK 36, then build the app module. GitHub Actions is manual-only during feature development. After all planned features and code review are complete, start the workflow from the Actions tab; it runs JVM unit tests, builds the debug APK, and launches an API 35 Android emulator for workspace navigation, saved-item Room CRUD, empty-input task validation and local-model selection guard tests with `gradle connectedDebugAndroidTest`.
 
 ## Validation status
 

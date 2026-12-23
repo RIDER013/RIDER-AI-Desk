@@ -38,6 +38,7 @@ import com.rider.aidesk.ui.writing.WritingStudioScreen
 import com.rider.aidesk.ui.voice.VoiceNotesScreen
 import com.rider.aidesk.ui.translator.TranslatorScreen
 import com.rider.aidesk.ui.saved.SavedItemsScreen
+import com.rider.aidesk.ui.tasks.TaskExtractionScreen
 
 private data class DeskTool(val title: String, val subtitle: String, val symbol: String, val detail: String)
 
@@ -48,7 +49,8 @@ private val deskTools = listOf(
     DeskTool("Voice Notes", "Capture spoken ideas", "◉", "Turn speech into organized notes and concise summaries."),
     DeskTool("Translator", "Translate your text", "文", "Translate text between supported languages with local processing where available."),
     DeskTool("Local AI Models", "Manage on-device AI", "⬡", "Check device compatibility and manage supported local AI models."),
-    DeskTool("Saved Items", "Your saved work in one place", "▣", "Open, copy and delete saved drafts, voice notes and translations.")
+    DeskTool("Saved Items", "Your saved work in one place", "▣", "Open, copy and delete saved drafts, voice notes and translations."),
+    DeskTool("Task Extractor", "Turn text into clear action items", "☑", "Extract tasks, owners and due dates from notes or pasted text using your local AI model.")
 )
 
 @Composable

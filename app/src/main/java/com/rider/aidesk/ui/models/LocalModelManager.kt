@@ -94,6 +94,15 @@ fun LocalModelManagerScreen() {
 
         Text("Private model library", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text("Keep multiple .litertlm files, switch the active model, and remove unused inactive models.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Quick setup", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("1. Import a compatible .litertlm file or download one from a trusted HTTPS source.", style = MaterialTheme.typography.bodySmall)
+                Text("2. Check the device recommendation and select the model you want to use.", style = MaterialTheme.typography.bodySmall)
+                Text("3. Test active model compatibility, then open AI Chat.", style = MaterialTheme.typography.bodySmall)
+                Text("If initialization fails or memory is low, choose a smaller quantized model. Your other saved work stays on the device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !importing && !validating && downloadJob?.isActive != true, modifier = Modifier.fillMaxWidth()) {
             Text(if (importing) "Importing…" else "Import another .litertlm model")
         }

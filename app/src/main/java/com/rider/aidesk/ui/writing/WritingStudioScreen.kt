@@ -41,6 +41,7 @@ fun WritingStudioScreen(modifier: Modifier = Modifier) {
     val database = remember { ChatDatabase.getInstance(context) }
     val clipboard = LocalClipboardManager.current
     var task by remember { mutableStateOf("Draft an email") }
+    var outputLanguage by remember { mutableStateOf("Same as input") }
     var input by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Uses the installed on-device AI model.") }
@@ -49,19 +50,50 @@ fun WritingStudioScreen(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Writing Studio", style = MaterialTheme.typography.titleLarge)
         Text("Choose a writing task and describe what you need.", style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Draft an email", "Improve text", "Grammar check", "Make it shorter").forEach { option ->
-                TextButton(onClick = { task = option }, enabled = !busy) { Text(if (task == option) "✓ $option" else option) }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Draft an email", "Draft a message", "Improve text").forEach { option ->
+                    TextButton(onClick = { task = option }, enabled = !busy) { Text(if (task == option) "✓ $option" else option) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Grammar check", "Make it shorter").forEach { option ->
+                    TextButton(onClick = { task = option }, enabled = !busy) { Text(if (task == option) "✓ $option" else option) }
+                }
+            }
+        }
+        Text("Output language", style = MaterialTheme.typography.labelLarge)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Same as input", "English").forEach { language ->
+                    TextButton(onClick = { outputLanguage = language }, enabled = !busy) {
+                        Text(if (outputLanguage == language) "✓ $language" else language)
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("Hindi", "Marathi").forEach { language ->
+                    TextButton(onClick = { outputLanguage = language }, enabled = !busy) {
+                        Text(if (outputLanguage == language) "✓ $language" else language)
+                    }
+                }
             }
         }
         OutlinedTextField(value = input, onValueChange = { input = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Your text or instructions") }, minLines = 4, enabled = !busy)
         Button(onClick = {
-            val prompt = when (task) {
-                "Draft an email" -> "Write a clear, polite email based on these instructions. Do not invent facts.\n\n$input"
-                "Improve text" -> "Improve clarity and flow while preserving the original meaning.\n\n$input"
-                "Grammar check" -> "Correct grammar and spelling, preserving meaning. Briefly list important corrections.\n\n$input"
-                else -> "Make this text concise while preserving all important information.\n\n$input"
+            val taskPrompt = when (task) {
+                "Draft an email" -> "Write a clear, polite email based on these instructions. Do not invent facts."
+                "Draft a message" -> "Write a natural, concise message based on these instructions. Do not invent facts."
+                "Improve text" -> "Improve clarity and flow while preserving the original meaning."
+                "Grammar check" -> "Correct grammar and spelling, preserving meaning. Briefly list important corrections."
+                else -> "Make this text concise while preserving all important information."
             }
+            val languagePrompt = if (outputLanguage == "Same as input") {
+                "Use the same language as the user's input or instructions."
+            } else {
+                "Write the result in $outputLanguage."
+            }
+            val prompt = "$languagePrompt\n\n$taskPrompt\n\n$input"
             scope.launch {
                 busy = true; result = ""
                 try { LocalAiEngine.generate(context, prompt) { result += it }; status = "Completed on device." }

@@ -26,7 +26,8 @@ class WorkspaceNavigationTest {
             "Voice Notes" to "Start speech input",
             "Translator" to "Enter text to translate",
             "Local AI Models" to "Quick setup",
-            "Saved Items" to "No saved items yet."
+            "Saved Items" to "No saved items yet.",
+            "Task Extractor" to "Source text"
         )
 
         workspaces.forEach { (workspace, marker) ->
@@ -40,6 +41,22 @@ class WorkspaceNavigationTest {
             composeRule.onNodeWithText("RIDER AI Desk").assertIsDisplayed()
         }
     }
+    @Test
+    fun addedOcrAudioAndTaskFeaturesAreVisible() {
+        composeRule.onNodeWithText("Document AI").performClick()
+        composeRule.onNodeWithText("Extract text from image (OCR)").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+
+        composeRule.onNodeWithText("Voice Notes").performClick()
+        composeRule.onNodeWithText("Import audio file to transcribe").assertIsDisplayed()
+        composeRule.onNodeWithText("Extract tasks from transcript").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+
+        composeRule.onNodeWithText("Task Extractor").performClick()
+        composeRule.onNodeWithText("Extract tasks").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+    }
+
     @Test
     fun plannedWorkspaceControlsAreVisible() {
         composeRule.onNodeWithText("Writing Studio").performClick()

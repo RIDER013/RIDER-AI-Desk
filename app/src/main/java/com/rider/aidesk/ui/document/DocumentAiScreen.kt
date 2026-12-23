@@ -72,7 +72,11 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                 var recognizer: com.google.mlkit.vision.text.TextRecognizer? = null
                 try {
                     val image = withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) }
-                    recognizer = if (ocrScript == "Devanagari") {\n                        TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())\n                    } else {\n                        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)\n                    }
+                    recognizer = if (ocrScript == "Devanagari") {
+                        TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+                    } else {
+                        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    }
                     recognizer.process(image)
                         .addOnSuccessListener { result ->
                             ocrText = result.text

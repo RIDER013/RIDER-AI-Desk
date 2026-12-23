@@ -13,13 +13,13 @@
 
 ## Workspaces
 
-- **AI Chat:** on-device chat, persistent chat sessions, history, copy, and saved-work context insertion.
+- **AI Chat:** on-device chat, persistent chat sessions, history, copy, saved assistant replies, and saved-work context insertion.
 - **Document AI:** import PDF/TXT, extract selectable PDF text with page markers, full extracted-text search, document summary, question answering with retrieved passages and page citations, copy and save results.
 - **Writing Studio:** draft emails and messages, choose English/Hindi/Marathi or follow the input language, improve text, check grammar and shorten text; copy and save drafts.
 - **Voice Notes:** use the installed Android speech-recognition service, edit transcripts, organize them with local AI, copy and save notes.
 - **Translator:** English, Hindi and Marathi translation workflows with copy and save.
-- **Local AI Models:** device RAM/storage guidance, private multi-model library, .litertlm import, active-model switching, inactive-model deletion, free-storage safeguards and runtime initialization.
-- **Saved Items:** open, copy and delete saved documents, drafts, voice notes and translations.
+- **Local AI Models:** device RAM/storage guidance and model-size recommendations, private multi-model library, .litertlm import or direct HTTPS download with optional SHA-256 verification, active-model switching, inactive-model deletion, free-storage safeguards and runtime initialization on the CPU backend.
+- **Saved Items:** open, copy and delete saved chat replies, document results, drafts, voice notes and translations.
 
 ## Local AI and privacy
 

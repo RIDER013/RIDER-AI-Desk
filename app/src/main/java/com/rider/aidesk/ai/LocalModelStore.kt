@@ -158,11 +158,12 @@ object LocalModelStore {
                 target = File(directory, "$safeBase-$suffix.litertlm")
                 suffix++
             }
-            temporary = File(directory, target.name + ".partial")
+            val partialFile = File(directory, target.name + ".partial")
+            temporary = partialFile
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             var received = 0L
             connection.inputStream.use { input ->
-                temporary.outputStream().buffered().use { output ->
+                partialFile.outputStream().buffered().use { output ->
                     val buffer = ByteArray(1024 * 1024)
                     while (true) {
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -181,11 +182,11 @@ object LocalModelStore {
             }
             check(received > 0L) { "The downloaded model file is empty." }
             require(totalBytes <= 0L || received == totalBytes) { "The download was incomplete. Please retry." }
-            val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+            val actualSha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
             require(expectedSha256.isBlank() || actualSha256.equals(expectedSha256.trim(), true)) {
                 "SHA-256 verification failed. The downloaded file was discarded."
             }
-            check(temporary.renameTo(target)) { "Could not save the downloaded model." }
+            check(partialFile.renameTo(target)) { "Could not save the downloaded model." }
             preferences(appContext).edit().putString(ACTIVE_KEY, target.name).apply()
             LocalModelEntry(target.name, safeBase, target.length(), true)
         } finally {

@@ -3,6 +3,8 @@ name: Android Build
 on:
   # Build only when explicitly started after all feature work is complete.
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read

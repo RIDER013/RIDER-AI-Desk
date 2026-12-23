@@ -50,6 +50,7 @@ fun LocalModelManagerScreen() {
     var models by remember { mutableStateOf(LocalModelStore.list(context)) }
     var importing by remember { mutableStateOf(false) }
     var validating by remember { mutableStateOf(false) }
+    var backendLabel by remember { mutableStateOf(LocalAiEngine.currentBackend()) }
     var downloadJob by remember { mutableStateOf<Job?>(null) }
     var downloadUrl by remember { mutableStateOf("") }
     var expectedSha256 by remember { mutableStateOf("") }
@@ -67,6 +68,7 @@ fun LocalModelManagerScreen() {
             try {
                 val imported = withContext(Dispatchers.IO) { LocalModelStore.import(context, uri) }
                 LocalAiEngine.reset()
+                backendLabel = LocalAiEngine.currentBackend()
                 refreshModels()
                 status = "${imported.displayName} imported and selected. Runtime compatibility still needs testing."
             } catch (error: Exception) {
@@ -80,7 +82,7 @@ fun LocalModelManagerScreen() {
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 InfoRow("Android", "${device.androidVersion} (API ${device.apiLevel})")
-                InfoRow("Inference backend", "CPU compatibility mode")
+                InfoRow("Inference backend", backendLabel)
                 InfoRow("Total RAM", "${device.totalRamGb.formatOne()} GB")
                 InfoRow("Available RAM", "${device.availableRamGb.formatOne()} GB")
                 InfoRow("App memory class", "${device.appMemoryClassMb} MB")
@@ -143,6 +145,7 @@ fun LocalModelManagerScreen() {
                             }
                         }
                         LocalAiEngine.reset()
+                        backendLabel = LocalAiEngine.currentBackend()
                         refreshModels()
                         status = "${downloaded.displayName} downloaded and selected. SHA-256 was checked if you supplied one; test model compatibility before use."
                     } catch (_: CancellationException) {
@@ -180,7 +183,12 @@ fun LocalModelManagerScreen() {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = {
                                     if (LocalModelStore.select(context, model.fileName)) {
-                                        scope.launch { LocalAiEngine.reset(); refreshModels(); status = "${model.displayName} selected. Test compatibility before use." }
+                                        scope.launch {
+                                            LocalAiEngine.reset()
+                                            backendLabel = LocalAiEngine.currentBackend()
+                                            refreshModels()
+                                            status = "${model.displayName} selected. Test compatibility before use."
+                                        }
                                     }
                                 }, enabled = !importing && !validating && downloadJob?.isActive != true) { Text("Select model") }
                                 TextButton(onClick = {
@@ -207,8 +215,8 @@ fun LocalModelManagerScreen() {
                     validating = true
                     status = "Testing selected model initialization with LiteRT-LM…"
                     try {
-                        LocalAiEngine.validateModel(context)
-                        status = "Selected model initialized successfully. This confirms loading, not generation quality or speed."
+                        backendLabel = LocalAiEngine.validateModel(context)
+                        status = "Selected model initialized using $backendLabel. This confirms loading, not generation quality or speed."
                     } catch (error: Exception) {
                         status = error.message ?: "Model compatibility test failed."
                     } finally { validating = false }

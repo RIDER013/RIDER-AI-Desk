@@ -152,7 +152,7 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
                 }
             },
             enabled = !busy && !importing
-        ) { Text("Insert saved document, draft or note") }
+        ) { Text("Insert saved work") }
 
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -264,7 +264,7 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
             title = { Text("Insert saved work into chat") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (savedItems.isEmpty()) Text("No saved documents, drafts or notes yet.")
+                    if (savedItems.isEmpty()) Text("No saved work items yet.")
                     savedItems.forEach { item ->
                         androidx.compose.material3.TextButton(
                             onClick = {

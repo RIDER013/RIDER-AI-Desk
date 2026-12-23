@@ -68,9 +68,20 @@ object DocumentExtractor {
             } else {
                 require(extension == "txt" || mime.startsWith("text/")) { "Please choose a PDF or TXT file." }
                 val input = appContext.contentResolver.openInputStream(uri) ?: error("Could not open this text file.")
-                val text = input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val text = input.bufferedReader(Charsets.UTF_8).use { reader ->
+                    val result = StringBuilder()
+                    val buffer = CharArray(8_192)
+                    while (true) {
+                        val count = reader.read(buffer)
+                        if (count < 0) break
+                        require(result.length + count <= MAX_TEXT_CHARS) {
+                            "Text file is too large. The limit is 250,000 characters."
+                        }
+                        result.append(buffer, 0, count)
+                    }
+                    result.toString()
+                }
                 require(text.isNotBlank()) { "The selected text file is empty." }
-                require(text.length <= MAX_TEXT_CHARS) { "Text file is too large. The limit is 250,000 characters." }
                 DocumentContent(name, text, 1, false)
             }
         }

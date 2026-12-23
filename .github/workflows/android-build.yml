@@ -1,7 +1,9 @@
 name: Android Build
 
 on:
-  # Build only when explicitly started after all feature work is complete.
+  # Temporary push trigger to run the approved emulator setup validation.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -41,13 +43,23 @@ jobs:
       - name: Run unit tests and build debug APK
         run: gradle testDebugUnitTest assembleDebug
 
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls /dev/kvm
+
       - name: Run API 35 emulator navigation tests
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           disable-animations: true
+          disk-size: 6000M
+          heap-size: 600M
+          emulator-boot-timeout: 600
           script: gradle connectedDebugAndroidTest
 
       - name: Upload debug APK

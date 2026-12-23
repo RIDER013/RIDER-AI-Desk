@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.LocalAiEngine
+import com.rider.aidesk.ai.TaskExtractionRepository
 import com.rider.aidesk.data.chat.ChatDatabase
 import com.rider.aidesk.data.saved.SavedItemEntity
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -47,10 +48,40 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
     val clipboard = LocalClipboardManager.current
     var transcript by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var taskResult by remember { mutableStateOf("") }
     var speechLanguage by remember { mutableStateOf("System default") }
     val onDeviceSpeechAvailable = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
     var status by remember { mutableStateOf(if (onDeviceSpeechAvailable) "On-device speech recognition is available; offline processing will be preferred." else "On-device speech recognition is not confirmed. The installed speech service may require a network connection.") }
     var busy by remember { mutableStateOf(false) }
+
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            if (Build.VERSION.SDK_INT < 31) {
+                status = "Audio-file transcription needs Android 12 or later and a speech service that supports imported audio. Live speech input is still available."
+            } else {
+                val languageTag = when (speechLanguage) {
+                    "English" -> "en"
+                    "Hindi" -> "hi"
+                    "Marathi" -> "mr"
+                    else -> Locale.getDefault().toLanguageTag()
+                }
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
+                    putExtra(RecognizerIntent.EXTRA_AUDIO_INJECT_SOURCE, uri)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Transcribing selected audio")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try {
+                    status = "Sending the selected audio to the installed Android speech service. Offline support depends on the service and language pack."
+                    speechLauncher.launch(intent)
+                } catch (_: Exception) {
+                    status = "This device's speech service does not support imported audio."
+                }
+            }
+        }
+    }
 
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -69,6 +100,12 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+        Button(
+            onClick = { audioPicker.launch(arrayOf("audio/*")) },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Import audio file to transcribe") }
+        Text("Imported audio support requires Android 12+ and a speech service that accepts audio-file input. The service may use network processing; offline use depends on its installed model.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = {
             val languageTag = when (speechLanguage) {
                 "English" -> "en"
@@ -113,6 +150,40 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
         }, enabled = transcript.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) {
             Text(if (busy) "Working…" else "Summarize transcript")
         }
+        Button(onClick = {
+            val source = transcript.trim()
+            if (source.isNotEmpty()) {
+                scope.launch {
+                    busy = true
+                    taskResult = ""
+                    try {
+                        TaskExtractionRepository.extract(context, source) { taskResult += it }
+                        status = "Tasks extracted locally. Verify any suggested dates and owners."
+                    } catch (error: Exception) {
+                        taskResult = error.message ?: "Could not extract tasks."
+                        status = "Task extraction failed."
+                    } finally { busy = false }
+                }
+            }
+        }, enabled = transcript.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) {
+            Text(if (busy) "Extracting…" else "Extract tasks from transcript")
+        }
+        if (taskResult.isNotBlank()) {
+            Text("EXTRACTED TASKS", style = MaterialTheme.typography.labelLarge)
+            Text(taskResult, modifier = Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(taskResult)); status = "Tasks copied." }) { Text("Copy tasks") }
+                TextButton(onClick = {
+                    val saved = taskResult
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            database.savedItemDao().insert(SavedItemEntity(type = "task", title = "Voice note tasks", content = saved, createdAt = System.currentTimeMillis()))
+                        }
+                        status = "Extracted tasks saved on this device."
+                    }
+                }) { Text("Save tasks") }
+            }
+        }
         if (busy) CircularProgressIndicator()
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (note.isNotBlank()) {
@@ -127,7 +198,7 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
                     }
                 }) { Text("Save voice note") }
             }
-            TextButton(onClick = { transcript = ""; note = ""; status = "Ready for a new note." }) { Text("Clear note") }
+            TextButton(onClick = { transcript = ""; note = ""; taskResult = ""; status = "Ready for a new note." }) { Text("Clear note") }
         }
     }
 }

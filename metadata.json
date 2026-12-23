@@ -1,0 +1,7 @@
+{
+  "name": "RIDER AI Desk",
+  "description": "Your private AI productivity workspace featuring AI Chat, Document AI, Writing Studio, Voice Notes, Translator, Local AI Models, Saved Items, and Task Extractor.",
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.ensureActive
 
 data class LocalModelEntry(
     val fileName: String,
@@ -169,7 +170,7 @@ object LocalModelStore {
                         if (count < 0) break
                         received += count
                         val currentFree = StatFs(Environment.getDataDirectory().absolutePath).availableBytes
-                        require(received <= currentFree - 256L * 1024L * 1024L) {
+                        require(currentFree >= 256L * 1024L * 1024L) {
                             "Storage became too low during download. Partial data was discarded."
                         }
                         digest.update(buffer, 0, count)

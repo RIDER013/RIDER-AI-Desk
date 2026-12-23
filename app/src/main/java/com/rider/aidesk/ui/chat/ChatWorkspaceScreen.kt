@@ -68,7 +68,7 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
     var streamingText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
-    var modelInstalled by remember { mutableStateOf(LocalAiEngine.modelFile(context).isFile) }
+    var modelInstalled by remember { mutableStateOf(LocalAiEngine.modelFile(context).let { it.isFile && it.length() > 0L }) }
     var status by remember { mutableStateOf("Choose a compatible .litertlm model to start chatting.") }
 
     val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->

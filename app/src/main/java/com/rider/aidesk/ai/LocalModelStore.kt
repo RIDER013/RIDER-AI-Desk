@@ -158,24 +158,46 @@ object LocalModelStore {
         }
 
         val appContext = context.applicationContext
-        val connection = (parsedUrl.openConnection() as java.net.HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-            setRequestProperty("User-Agent", "RIDER-AI-Desk/1.0")
-        }
+        var currentUrl = parsedUrl
+        var connection: java.net.HttpURLConnection? = null
         val directory = directory(appContext)
         var temporary: File? = null
         try {
-            connection.connect()
-            require(connection.responseCode == java.net.HttpURLConnection.HTTP_OK) {
-                "Model host returned HTTP ${connection.responseCode}; a complete HTTP 200 file response is required."
+            var redirects = 0
+            while (true) {
+                val nextConnection = currentUrl.openConnection() as java.net.HttpURLConnection
+                connection = nextConnection
+                nextConnection.apply {
+                    connectTimeout = 20_000
+                    readTimeout = 30_000
+                    instanceFollowRedirects = false
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "RIDER-AI-Desk/1.0")
+                }
+                nextConnection.connect()
+                val responseCode = nextConnection.responseCode
+                if (responseCode in 300..399) {
+                    val location = nextConnection.getHeaderField("Location")
+                        ?: error("Model host returned a redirect without a destination.")
+                    val redirectUrl = java.net.URL(currentUrl, location)
+                    require(redirectUrl.protocol.equals("https", true)) {
+                        "The model host redirected to an insecure connection. Download stopped."
+                    }
+                    redirects++
+                    require(redirects <= 5) { "Too many model download redirects. Please use a direct HTTPS link." }
+                    nextConnection.disconnect()
+                    connection = null
+                    currentUrl = redirectUrl
+                    continue
+                }
+                require(responseCode == java.net.HttpURLConnection.HTTP_OK) {
+                    "Model host returned HTTP $responseCode; a complete HTTP 200 file response is required."
+                }
+                break
             }
-            require(connection.url.protocol.equals("https", true)) {
-                "The model host redirected to an insecure connection. Download stopped."
-            }
-            val fileName = java.net.URL(connection.url.toString()).path.substringAfterLast('/')
+
+            val activeConnection = connection ?: error("Could not establish the model download connection.")
+            val fileName = currentUrl.path.substringAfterLast('/')
             require(fileName.endsWith(".litertlm", ignoreCase = true)) {
                 "The download link must point directly to a .litertlm file."
             }
@@ -184,7 +206,7 @@ object LocalModelStore {
                 .trim('-', '.', '_')
                 .take(48)
                 .ifBlank { "downloaded-model" }
-            val totalBytes = connection.contentLengthLong
+            val totalBytes = activeConnection.contentLengthLong
             val freeBytes = StatFs(Environment.getDataDirectory().absolutePath).availableBytes
             require(totalBytes <= 0L || totalBytes <= freeBytes - 256L * 1024L * 1024L) {
                 "Not enough free storage for this model and a safety buffer."
@@ -201,7 +223,7 @@ object LocalModelStore {
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             var received = 0L
             var lastReportedBytes = 0L
-            connection.inputStream.use { input ->
+            activeConnection.inputStream.use { input ->
                 partialFile.outputStream().buffered().use { output ->
                     val buffer = ByteArray(1024 * 1024)
                     while (true) {
@@ -234,7 +256,7 @@ object LocalModelStore {
             LocalModelEntry(target.name, safeBase, target.length(), true)
         } finally {
             temporary?.takeIf { it.exists() }?.delete()
-            connection.disconnect()
+            connection?.disconnect()
         }
     }
 

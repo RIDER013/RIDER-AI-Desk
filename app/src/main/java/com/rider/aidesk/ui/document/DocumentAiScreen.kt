@@ -111,6 +111,29 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(loaded.text.length.toString() + " characters extracted", style = MaterialTheme.typography.labelMedium)
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        ChatDatabase.getInstance(context).savedItemDao().insert(
+                                            SavedItemEntity(
+                                                type = "file",
+                                                title = loaded.name,
+                                                content = loaded.text,
+                                                createdAt = System.currentTimeMillis()
+                                            )
+                                        )
+                                    }
+                                    status = "Extracted document text saved to Saved Items and can be inserted into chat."
+                                } catch (error: Exception) {
+                                    status = error.message ?: "Could not save the document text."
+                                }
+                            }
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Save extracted text") }
                 }
             }
 

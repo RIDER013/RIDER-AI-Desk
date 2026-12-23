@@ -26,11 +26,13 @@ class WorkspaceNavigationTest {
             "Voice Notes" to "Start speech input",
             "Translator" to "Enter text to translate",
             "Local AI Models" to "Quick setup",
-            "Saved Items" to "No saved items yet."
+            "Saved Items" to "No saved items yet.",
+            "Task Extractor" to "Source text"
         )
 
         workspaces.forEach { (workspace, marker) ->
-            composeRule.onNodeWithText(workspace).performClick()
+            if (workspace == "Task Extractor") composeRule.onNodeWithText(workspace).performScrollTo().performClick()
+            else composeRule.onNodeWithText(workspace).performClick()
             if (workspace == "Local AI Models") {
                 composeRule.onNodeWithText(marker).performScrollTo().assertIsDisplayed()
             } else {
@@ -40,6 +42,23 @@ class WorkspaceNavigationTest {
             composeRule.onNodeWithText("RIDER AI Desk").assertIsDisplayed()
         }
     }
+    @Test
+    fun addedOcrAudioAndTaskFeaturesAreVisible() {
+        composeRule.onNodeWithText("Document AI").performClick()
+        composeRule.onNodeWithText("Extract text from image (OCR)").assertIsDisplayed()
+        composeRule.onNodeWithText("Devanagari").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+
+        composeRule.onNodeWithText("Voice Notes").performClick()
+        composeRule.onNodeWithText("Import audio file to transcribe").assertIsDisplayed()
+        composeRule.onNodeWithText("Extract tasks from transcript").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+
+        composeRule.onNodeWithText("Task Extractor").performScrollTo().performClick()
+        composeRule.onNodeWithText("Extract tasks").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+    }
+
     @Test
     fun plannedWorkspaceControlsAreVisible() {
         composeRule.onNodeWithText("Writing Studio").performClick()

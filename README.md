@@ -14,12 +14,13 @@
 ## Workspaces
 
 - **AI Chat:** on-device chat, persistent chat sessions, history, copy, saved assistant replies, and saved-work context insertion.
-- **Document AI:** import PDF/TXT, extract selectable PDF text with page markers, full extracted-text search, document summary, question answering with retrieved passages and page citations, copy and save results.
+- **Document AI:** import PDF/TXT, extract selectable PDF text with page markers, search extracted text, summarize and ask questions with page citations, run on-device image OCR (Latin and Devanagari), extract document tasks, and copy or save results.
 - **Writing Studio:** draft emails and messages, choose English/Hindi/Marathi or follow the input language, improve text, check grammar and shorten text; copy and save drafts.
-- **Voice Notes:** choose system/English/Hindi/Marathi speech input, use the installed Android speech-recognition service, edit transcripts, organize or summarize them with local AI, copy and save notes.
+- **Voice Notes:** choose system/English/Hindi/Marathi speech input, use the installed Android speech-recognition service for live speech and supported imported audio, edit transcripts, organize or summarize them with local AI, extract tasks, copy and save notes. Imported-audio transcription requires Android 12+ and a speech service that supports audio URI input; offline availability depends on the service and installed language packs.
 - **Translator:** English, Hindi and Marathi translation workflows with copy and save.
 - **Local AI Models:** device RAM/storage guidance and model-size recommendations, private multi-model library, .litertlm import or direct HTTPS download with optional SHA-256 verification, active-model switching, inactive-model deletion, free-storage safeguards and runtime initialization with GPU acceleration where supported and automatic CPU fallback.
-- **Saved Items:** open, copy and delete saved chat replies, imported document text, document results, drafts, voice notes and translations.
+- **Task Extractor:** extract actionable checklist items from pasted text using the local AI model; owners, due dates and priority are included only when supported by the source.
+- **Saved Items:** open, copy and delete saved chat replies, imported document text, document results, drafts, voice notes, translations and extracted tasks.
 
 ## Local AI and privacy
 
@@ -30,7 +31,7 @@
 - Chat history and saved work are stored in the app's local Room database.
 - Device RAM and storage checks are estimates. Actual model compatibility is confirmed only when the runtime initializes the selected model.
 - Low-memory checks provide a safe retry path; GPU initialization falls back to CPU when needed, and a model that exceeds available memory may still fail to initialize or generate.
-- Document import supports selectable-text PDFs and TXT files. Image-only scanned PDFs require OCR, which is not currently included.
+- Document import supports selectable-text PDFs and TXT files. Image OCR is available for separately selected image files using bundled on-device Latin and Devanagari text-recognition models; scanned PDF pages can be exported or selected as images for OCR.
 - Document Q&A selects relevant extracted passages to fit the model context; answers may need verification. Page references are included only when present in extracted PDF text.
 
 ## Build

@@ -45,7 +45,7 @@ fun SavedItemsScreen(modifier: Modifier = Modifier) {
     val clipboard = LocalClipboardManager.current
     val savedItems = remember { mutableStateListOf<SavedItemEntity>() }
     var selectedId by remember { mutableStateOf<Long?>(null) }
-    var status by remember { mutableStateOf("Your saved chat replies, imported document text, document results, drafts, voice notes and translations appear here.") }
+    var status by remember { mutableStateOf("Your saved chat replies, OCR text, imported documents, document results, drafts, voice notes, translations and extracted tasks appear here.") }
 
     fun refresh() {
         scope.launch {

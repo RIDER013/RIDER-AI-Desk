@@ -1,10 +1,13 @@
 package com.rider.aidesk
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -14,6 +17,21 @@ import org.junit.runner.RunWith
 class WorkspaceNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private fun openWorkspace(name: String) {
+        composeRule.onNodeWithTag("dashboard_workspaces")
+            .performScrollToNode(hasText(name))
+        composeRule.onNodeWithText(name).assertIsDisplayed().performClick()
+    }
+
+    private fun assertWorkspaceText(text: String) {
+        composeRule.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+    }
+
+    private fun backToDashboard() {
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+        composeRule.onNodeWithText("RIDER AI Desk").assertIsDisplayed()
+    }
 
     @Test
     fun everyWorkspaceOpensAndReturnsToDashboard() {
@@ -31,64 +49,59 @@ class WorkspaceNavigationTest {
         )
 
         workspaces.forEach { (workspace, marker) ->
-            if (workspace == "Task Extractor") composeRule.onNodeWithText(workspace).performScrollTo().performClick()
-            else composeRule.onNodeWithText(workspace).performClick()
-            if (workspace == "Local AI Models") {
-                composeRule.onNodeWithText(marker).performScrollTo().assertIsDisplayed()
-            } else {
-                composeRule.onNodeWithText(marker).assertIsDisplayed()
-            }
-            composeRule.onNodeWithText("‹  Back to Desk").performClick()
-            composeRule.onNodeWithText("RIDER AI Desk").assertIsDisplayed()
+            openWorkspace(workspace)
+            assertWorkspaceText(marker)
+            backToDashboard()
         }
     }
+
     @Test
     fun addedOcrAudioAndTaskFeaturesAreVisible() {
-        composeRule.onNodeWithText("Document AI").performClick()
-        composeRule.onNodeWithText("Extract text from image (OCR)").assertIsDisplayed()
-        composeRule.onNodeWithText("Devanagari").assertIsDisplayed()
-        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+        openWorkspace("Document AI")
+        assertWorkspaceText("Extract text from image (OCR)")
+        assertWorkspaceText("Devanagari")
+        backToDashboard()
 
-        composeRule.onNodeWithText("Voice Notes").performClick()
-        composeRule.onNodeWithText("Import audio file to transcribe").assertIsDisplayed()
-        composeRule.onNodeWithText("Extract tasks from transcript").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+        openWorkspace("Voice Notes")
+        assertWorkspaceText("Import audio file to transcribe")
+        assertWorkspaceText("Extract tasks from transcript")
+        backToDashboard()
 
-        composeRule.onNodeWithText("Task Extractor").performScrollTo().performClick()
-        composeRule.onNodeWithText("Extract tasks").assertIsDisplayed()
-        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+        openWorkspace("Task Extractor")
+        assertWorkspaceText("Extract tasks")
+        assertWorkspaceText("Source text")
+        backToDashboard()
     }
 
     @Test
     fun plannedWorkspaceControlsAreVisible() {
-        composeRule.onNodeWithText("Writing Studio").performClick()
-        composeRule.onNodeWithText("Draft a message").assertIsDisplayed()
-        composeRule.onNodeWithText("Output language").assertIsDisplayed()
-        composeRule.onNodeWithText("Marathi").assertIsDisplayed()
-        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+        openWorkspace("Writing Studio")
+        assertWorkspaceText("Draft a message")
+        assertWorkspaceText("Output language")
+        assertWorkspaceText("Marathi")
+        backToDashboard()
 
-        composeRule.onNodeWithText("Voice Notes").performClick()
-        composeRule.onNodeWithText("Start speech input").assertIsDisplayed()
-        composeRule.onNodeWithText("Summarize transcript").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+        openWorkspace("Voice Notes")
+        assertWorkspaceText("Start speech input")
+        assertWorkspaceText("Summarize transcript")
+        backToDashboard()
 
-        composeRule.onNodeWithText("Translator").performClick()
-        composeRule.onNodeWithText("Auto-detect").assertIsDisplayed()
-        composeRule.onNodeWithText("Enter text to translate").assertIsDisplayed()
-        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+        openWorkspace("Translator")
+        assertWorkspaceText("Auto-detect")
+        assertWorkspaceText("Enter text to translate")
+        backToDashboard()
 
-        composeRule.onNodeWithText("Local AI Models").performClick()
-        composeRule.onNodeWithText("Download model").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Import another .litertlm model").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Test active model compatibility").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+        openWorkspace("Local AI Models")
+        assertWorkspaceText("Download model")
+        assertWorkspaceText("Import another .litertlm model")
+        assertWorkspaceText("Test active model compatibility")
+        backToDashboard()
 
-        composeRule.onNodeWithText("AI Chat").performClick()
-        composeRule.onNodeWithText("New chat").assertIsDisplayed()
-        composeRule.onNodeWithText("History").performClick()
-        composeRule.onNodeWithText("Chat history").assertIsDisplayed()
+        openWorkspace("AI Chat")
+        assertWorkspaceText("New chat")
+        composeRule.onNodeWithText("History").performScrollTo().performClick()
+        assertWorkspaceText("Chat history")
         composeRule.onNodeWithText("Close").performClick()
-        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+        backToDashboard()
     }
-
 }

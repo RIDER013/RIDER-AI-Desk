@@ -102,7 +102,7 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
                     busy = true
                     note = ""
                     try {
-                        val prompt = "Summarize this speech transcript in the same language. Give a short title, a concise summary and the most important points. Preserve facts and do not guess.\\n\\n$source"
+                        val prompt = "Summarize this speech transcript in the same language. Give a short title, a concise summary and the most important points. Preserve facts and do not guess.\n\n$source"
                         LocalAiEngine.generate(context, prompt) { note += it }
                         status = "Transcript summary completed on device."
                     } catch (e: Exception) {

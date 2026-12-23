@@ -16,8 +16,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,10 +33,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.LocalAiEngine
-import com.rider.aidesk.ai.LocalModelEntry
 import com.rider.aidesk.ai.LocalModelStore
 import com.rider.aidesk.device.readDeviceCompatibility
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -47,7 +50,13 @@ fun LocalModelManagerScreen() {
     var models by remember { mutableStateOf(LocalModelStore.list(context)) }
     var importing by remember { mutableStateOf(false) }
     var validating by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Import compatible .litertlm files to keep a private on-device model library.") }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+    var downloadUrl by remember { mutableStateOf("") }
+    var expectedSha256 by remember { mutableStateOf("") }
+    var downloadProgress by remember { mutableStateOf(0f) }
+    var downloadReceived by remember { mutableStateOf(0L) }
+    var downloadTotal by remember { mutableStateOf(-1L) }
+    var status by remember { mutableStateOf("Import a local model or provide a direct HTTPS .litertlm download link.") }
 
     fun refreshModels() { models = LocalModelStore.list(context) }
 
@@ -78,18 +87,76 @@ fun LocalModelManagerScreen() {
                 Spacer(Modifier.height(4.dp))
                 Text(device.recommendation, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 Text(device.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { device = readDeviceCompatibility(context) }, enabled = !importing && !validating) { Text("Refresh device check") }
+                OutlinedButton(onClick = { device = readDeviceCompatibility(context) }, enabled = !importing && !validating && downloadJob?.isActive != true) { Text("Refresh device check") }
             }
         }
 
         Text("Private model library", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text("Keep multiple .litertlm files, switch the active model, and remove unused inactive models.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !importing && !validating, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !importing && !validating && downloadJob?.isActive != true, modifier = Modifier.fillMaxWidth()) {
             Text(if (importing) "Importing…" else "Import another .litertlm model")
         }
+
+        Text("Download a model", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text("Paste a direct HTTPS link ending in .litertlm. Use a model source you trust. Downloads are optional; chat and other AI features still work locally after a model is installed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(
+            value = downloadUrl,
+            onValueChange = { downloadUrl = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Direct HTTPS model URL") },
+            placeholder = { Text("https://example.com/model.litertlm") },
+            singleLine = true,
+            enabled = downloadJob?.isActive != true
+        )
+        OutlinedTextField(
+            value = expectedSha256,
+            onValueChange = { expectedSha256 = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Expected SHA-256 (optional)") },
+            placeholder = { Text("64 hexadecimal characters") },
+            singleLine = true,
+            enabled = downloadJob?.isActive != true
+        )
+        Button(
+            onClick = {
+                downloadJob = scope.launch {
+                    downloadProgress = 0f
+                    downloadReceived = 0L
+                    downloadTotal = -1L
+                    status = "Connecting securely to model host…"
+                    try {
+                        val downloaded = LocalModelStore.download(context, downloadUrl, expectedSha256) { received, total ->
+                            scope.launch(Dispatchers.Main) {
+                                downloadReceived = received
+                                downloadTotal = total
+                                if (total > 0L) downloadProgress = (received.toDouble() / total).toFloat().coerceIn(0f, 1f)
+                            }
+                        }
+                        LocalAiEngine.reset()
+                        refreshModels()
+                        status = "${downloaded.displayName} downloaded, verified and selected. Test model compatibility before use."
+                    } catch (_: CancellationException) {
+                        status = "Model download cancelled. Partial data was discarded."
+                    } catch (error: Exception) {
+                        status = error.message ?: "Model download failed."
+                    } finally {
+                        downloadJob = null
+                    }
+                }
+            },
+            enabled = downloadUrl.startsWith("https://", true) && !importing && !validating && downloadJob?.isActive != true,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (downloadJob?.isActive == true) "Downloading…" else "Download model") }
+        if (downloadJob?.isActive == true) {
+            if (downloadTotal > 0L) LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth())
+            else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Text(if (downloadTotal > 0L) "${(downloadReceived / 1_048_576L)} MB / ${(downloadTotal / 1_048_576L)} MB" else "${downloadReceived / 1_048_576L} MB downloaded", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { downloadJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Cancel download") }
+        }
+
         if (importing) CircularProgressIndicator()
         if (models.isEmpty()) {
-            Text("No model files imported yet.")
+            Text("No model files imported or downloaded yet.")
         } else {
             models.forEach { model ->
                 Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -105,7 +172,7 @@ fun LocalModelManagerScreen() {
                                     if (LocalModelStore.select(context, model.fileName)) {
                                         scope.launch { LocalAiEngine.reset(); refreshModels(); status = "${model.displayName} selected. Test compatibility before use." }
                                     }
-                                }, enabled = !importing && !validating) { Text("Select model") }
+                                }, enabled = !importing && !validating && downloadJob?.isActive != true) { Text("Select model") }
                                 TextButton(onClick = {
                                     scope.launch {
                                         try {
@@ -114,7 +181,7 @@ fun LocalModelManagerScreen() {
                                             status = if (deleted) "Inactive model deleted." else "Could not delete model file."
                                         } catch (error: Exception) { status = error.message ?: "Delete failed." }
                                     }
-                                }, enabled = !importing && !validating) { Text("Delete") }
+                                }, enabled = !importing && !validating && downloadJob?.isActive != true) { Text("Delete") }
                             }
                         } else {
                             Text("The active model cannot be deleted. Select another model first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -137,14 +204,13 @@ fun LocalModelManagerScreen() {
                     } finally { validating = false }
                 }
             },
-            enabled = models.any { it.isActive } && !importing && !validating,
+            enabled = models.any { it.isActive } && !importing && !validating && downloadJob?.isActive != true,
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (validating) "Testing model…" else "Test active model compatibility") }
         if (validating) CircularProgressIndicator()
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        Text("Model downloads are not built in. Import files you already have; the app has no internet permission and does not contact model-hosting services.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("RAM and storage are preliminary checks. Actual compatibility depends on model architecture, quantization, acceleration support and runtime memory use.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Downloads require HTTPS. An optional SHA-256 value verifies file integrity; incomplete or mismatched downloads are discarded. RAM and storage are preliminary checks. Actual compatibility depends on model architecture, quantization, acceleration support and runtime memory use.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

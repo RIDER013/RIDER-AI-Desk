@@ -49,7 +49,7 @@ object LocalAiEngine {
                 )
             )
             candidate.initialize()
-            val ready = candidate
+            val ready = candidate ?: error("LiteRT-LM engine creation returned no engine.")
             candidate = null
             return ready
         } finally {
@@ -191,8 +191,8 @@ object LocalAiEngine {
             try {
                 val (initialized, backendLabel) = createEngineWithFallback(model, appContext.cacheDir.absolutePath)
                 candidate = initialized
-                candidate.createConversation().close()
-                engine = candidate
+                initialized.createConversation().close()
+                engine = initialized
                 activeBackendLabel = backendLabel
                 candidate = null
                 backendLabel

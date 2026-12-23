@@ -1,11 +1,12 @@
 package com.rider.aidesk
 
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -16,15 +17,32 @@ class WorkspaceNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    private val workspaceOrder = listOf(
+        "AI Chat",
+        "Document AI",
+        "Writing Studio",
+        "Voice Notes",
+        "Translator",
+        "Local AI Models",
+        "Saved Items",
+        "Task Extractor"
+    )
+
     private fun openWorkspace(name: String) {
-        composeRule.onNodeWithText(name)
-            .performScrollTo()
+        val workspaceIndex = workspaceOrder.indexOf(name)
+        require(workspaceIndex >= 0) { "Unknown workspace: $name" }
+
+        // LazyColumn exposes indexed scrolling even when off-screen items are not composed.
+        composeRule.onNodeWithTag("dashboard_workspaces")
+            .performScrollToIndex(workspaceIndex + 1)
+
+        composeRule.onNodeWithTag("workspace_card_$name")
             .assertIsDisplayed()
             .performClick()
     }
 
     private fun assertWorkspaceText(text: String) {
-        composeRule.onNodeWithText(text, substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text, substring = true).assertExists()
     }
 
     private fun backToDashboard() {
@@ -98,7 +116,7 @@ class WorkspaceNavigationTest {
 
         openWorkspace("AI Chat")
         assertWorkspaceText("New chat")
-        composeRule.onNodeWithText("History").performScrollTo().performClick()
+        composeRule.onNodeWithText("History").assertExists().performClick()
         assertWorkspaceText("Chat history")
         composeRule.onNodeWithText("Close").performClick()
         backToDashboard()

@@ -111,10 +111,30 @@ object LocalModelStore {
         }
         val temporary = File(directory, target.name + ".partial")
         try {
-            appContext.contentResolver.openInputStream(uri)?.use { source ->
-                temporary.outputStream().use { output -> source.copyTo(output) }
-            } ?: error("Could not open the selected model file.")
-            check(temporary.isFile && temporary.length() > 0L) { "The selected model file is empty." }
+            val source = appContext.contentResolver.openInputStream(uri)
+                ?: error("Could not open the selected model file.")
+            var copiedBytes = 0L
+            source.use { input ->
+                temporary.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(1024 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        copiedBytes += count
+                        val currentFree = StatFs(Environment.getDataDirectory().absolutePath).availableBytes
+                        require(currentFree >= 256L * 1024L * 1024L) {
+                            "Storage became too low during import. Partial data was discarded."
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            check(copiedBytes > 0L && temporary.isFile && temporary.length() > 0L) {
+                "The selected model file is empty."
+            }
+            require(sourceBytes <= 0L || copiedBytes == sourceBytes) {
+                "The selected model file could not be read completely. Please retry."
+            }
             check(temporary.renameTo(target)) { "Could not save the imported model." }
         } finally {
             if (temporary.exists()) temporary.delete()

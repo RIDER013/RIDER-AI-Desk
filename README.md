@@ -18,7 +18,7 @@
 - **Writing Studio:** draft emails and messages, choose English/Hindi/Marathi or follow the input language, improve text, check grammar and shorten text; copy and save drafts.
 - **Voice Notes:** choose system/English/Hindi/Marathi speech input, use the installed Android speech-recognition service, edit transcripts, organize or summarize them with local AI, copy and save notes.
 - **Translator:** English, Hindi and Marathi translation workflows with copy and save.
-- **Local AI Models:** device RAM/storage guidance and model-size recommendations, private multi-model library, .litertlm import or direct HTTPS download with optional SHA-256 verification, active-model switching, inactive-model deletion, free-storage safeguards and runtime initialization on the CPU backend.
+- **Local AI Models:** device RAM/storage guidance and model-size recommendations, private multi-model library, .litertlm import or direct HTTPS download with optional SHA-256 verification, active-model switching, inactive-model deletion, free-storage safeguards and runtime initialization with GPU acceleration where supported and automatic CPU fallback.
 - **Saved Items:** open, copy and delete saved chat replies, imported document text, document results, drafts, voice notes and translations.
 
 ## Local AI and privacy
@@ -29,7 +29,7 @@
 - Internet permission is present only to support model downloads that the user explicitly starts; ordinary AI processing does not make network requests. Speech recognition is delegated to the installed Android speech service; whether transcription itself works offline depends on that service and its installed language packs.
 - Chat history and saved work are stored in the app's local Room database.
 - Device RAM and storage checks are estimates. Actual model compatibility is confirmed only when the runtime initializes the selected model.
-- Low-memory checks provide a safe retry path; a model that exceeds available memory may still fail to initialize or generate.
+- Low-memory checks provide a safe retry path; GPU initialization falls back to CPU when needed, and a model that exceeds available memory may still fail to initialize or generate.
 - Document import supports selectable-text PDFs and TXT files. Image-only scanned PDFs require OCR, which is not currently included.
 - Document Q&A selects relevant extracted passages to fit the model context; answers may need verification. Page references are included only when present in extracted PDF text.
 

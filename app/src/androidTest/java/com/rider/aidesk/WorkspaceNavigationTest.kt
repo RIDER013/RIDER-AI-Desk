@@ -35,4 +35,36 @@ class WorkspaceNavigationTest {
             composeRule.onNodeWithText("RIDER AI Desk").assertIsDisplayed()
         }
     }
+    @Test
+    fun plannedWorkspaceControlsAreVisible() {
+        composeRule.onNodeWithText("Writing Studio").performClick()
+        composeRule.onNodeWithText("Draft a message").assertIsDisplayed()
+        composeRule.onNodeWithText("Output language").assertIsDisplayed()
+        composeRule.onNodeWithText("Marathi").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+
+        composeRule.onNodeWithText("Voice Notes").performClick()
+        composeRule.onNodeWithText("Start speech input").assertIsDisplayed()
+        composeRule.onNodeWithText("Summarize transcript").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+
+        composeRule.onNodeWithText("Translator").performClick()
+        composeRule.onNodeWithText("Auto-detect").assertIsDisplayed()
+        composeRule.onNodeWithText("Enter text to translate").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+
+        composeRule.onNodeWithText("Local AI Models").performClick()
+        composeRule.onNodeWithText("Download model").assertIsDisplayed()
+        composeRule.onNodeWithText("Import another .litertlm model").assertIsDisplayed()
+        composeRule.onNodeWithText("Test active model compatibility").assertIsDisplayed()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+
+        composeRule.onNodeWithText("AI Chat").performClick()
+        composeRule.onNodeWithText("New chat").assertIsDisplayed()
+        composeRule.onNodeWithText("History").performClick()
+        composeRule.onNodeWithText("Chat history").assertIsDisplayed()
+        composeRule.onNodeWithText("Close").performClick()
+        composeRule.onNodeWithText("‹  Back to Desk").performClick()
+    }
+
 }

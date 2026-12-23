@@ -59,8 +59,12 @@ object LocalModelStore {
     }
 
     fun list(context: Context): List<LocalModelEntry> {
+        val modelDirectory = directory(context)
+        modelDirectory.listFiles().orEmpty()
+            .filter { it.isFile && it.name.endsWith(".partial", ignoreCase = true) }
+            .forEach { it.delete() }
         val active = activeFile(context)?.name
-        return directory(context).listFiles()
+        return modelDirectory.listFiles()
             .orEmpty()
             .filter { it.isFile && it.extension.equals("litertlm", true) && it.length() > 0L }
             .sortedBy { it.name.lowercase(Locale.ROOT) }

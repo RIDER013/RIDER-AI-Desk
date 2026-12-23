@@ -60,8 +60,9 @@ object LocalModelStore {
 
     fun list(context: Context): List<LocalModelEntry> {
         val modelDirectory = directory(context)
+        val staleBefore = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
         modelDirectory.listFiles().orEmpty()
-            .filter { it.isFile && it.name.endsWith(".partial", ignoreCase = true) }
+            .filter { it.isFile && it.name.endsWith(".partial", ignoreCase = true) && it.lastModified() < staleBefore }
             .forEach { it.delete() }
         val active = activeFile(context)?.name
         return modelDirectory.listFiles()

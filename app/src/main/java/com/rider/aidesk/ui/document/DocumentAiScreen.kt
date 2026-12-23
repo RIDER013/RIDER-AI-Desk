@@ -35,6 +35,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rider.aidesk.ai.DocumentAiRepository
 import com.rider.aidesk.ai.DocumentTextTools
+import com.rider.aidesk.ai.TaskExtractionRepository
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.rider.aidesk.data.document.DocumentContent
 import com.rider.aidesk.data.document.DocumentExtractor
 import com.rider.aidesk.data.chat.ChatDatabase
@@ -52,8 +56,42 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
     var question by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
     var response by remember { mutableStateOf("") }
+    var taskResponse by remember { mutableStateOf("") }
+    var ocrText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Import a PDF or TXT document to begin.") }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                ocrText = ""
+                status = "Reading image text on this device…"
+                var recognizer: com.google.mlkit.vision.text.TextRecognizer? = null
+                try {
+                    val image = withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) }
+                    recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    recognizer.process(image)
+                        .addOnSuccessListener { result ->
+                            ocrText = result.text
+                            status = if (result.text.isBlank()) "No readable text found in this image."
+                                else "Image text extracted locally. Review it before saving or using it."
+                            busy = false
+                            recognizer?.close()
+                        }
+                        .addOnFailureListener { error ->
+                            status = error.message ?: "Could not read text from this image."
+                            busy = false
+                            recognizer?.close()
+                        }
+                } catch (error: Exception) {
+                    status = error.message ?: "Could not open this image."
+                    busy = false
+                    recognizer?.close()
+                }
+            }
+        }
+    }
 
     val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -91,6 +129,42 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
             onClick = { documentPicker.launch(arrayOf("application/pdf", "text/plain")) },
             enabled = !busy
         ) { Text(if (document == null) "Import PDF / TXT" else "Choose another document") }
+
+        OutlinedButton(
+            onClick = { imagePicker.launch(arrayOf("image/*")) },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Extract text from image (OCR)") }
+
+        if (ocrText.isNotBlank()) {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("IMAGE TEXT", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Text(ocrText, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.TextButton(onClick = {
+                            clipboard.setText(AnnotatedString(ocrText))
+                            status = "OCR text copied."
+                        }) { Text("Copy") }
+                        androidx.compose.material3.TextButton(onClick = {
+                            val saved = ocrText
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        ChatDatabase.getInstance(context).savedItemDao().insert(
+                                            SavedItemEntity(type = "file", title = "Image OCR", content = saved, createdAt = System.currentTimeMillis())
+                                        )
+                                    }
+                                    status = "OCR text saved to Saved Items."
+                                } catch (error: Exception) {
+                                    status = error.message ?: "Could not save OCR text."
+                                }
+                            }
+                        }) { Text("Save") }
+                    }
+                }
+            }
+        }
 
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (busy) {
@@ -198,6 +272,45 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
                 enabled = !busy
             ) { Text("Extract key information") }
 
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        taskResponse = ""
+                        status = "Extracting action items from the document with local AI…"
+                        try {
+                            TaskExtractionRepository.extract(context, loaded.text) { chunk -> taskResponse += chunk }
+                            status = "Task extraction complete. Verify owners and dates against the document."
+                        } catch (error: Exception) {
+                            taskResponse = error.message ?: "Could not extract tasks."
+                            status = "Task extraction failed."
+                        } finally { busy = false }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy
+            ) { Text("Extract tasks from document") }
+
+            if (taskResponse.isNotBlank()) {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("EXTRACTED TASKS", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text(taskResponse, style = MaterialTheme.typography.bodyMedium)
+                        androidx.compose.material3.TextButton(onClick = {
+                            val saved = taskResponse
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    ChatDatabase.getInstance(context).savedItemDao().insert(
+                                        SavedItemEntity(type = "task", title = "Document tasks: " + loaded.name, content = saved, createdAt = System.currentTimeMillis())
+                                    )
+                                }
+                                status = "Extracted tasks saved to Saved Items."
+                            }
+                        }) { Text("Save tasks") }
+                    }
+                }
+            }
+
             Text("Ask about this document", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(
                 value = question,
@@ -263,7 +376,7 @@ fun DocumentAiScreen(modifier: Modifier = Modifier) {
             }
         }
         Text(
-            "Note: scanned image-only PDFs need OCR, which is not included in this batch. AI answers use a limited document excerpt and may need verification.",
+            "OCR uses a bundled on-device text recognition model. PDF OCR is available by importing the page image separately. AI answers use a limited document excerpt and may need verification.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

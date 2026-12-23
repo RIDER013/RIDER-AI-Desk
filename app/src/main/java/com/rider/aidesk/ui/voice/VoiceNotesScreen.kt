@@ -54,6 +54,12 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
     var status by remember { mutableStateOf(if (onDeviceSpeechAvailable) "On-device speech recognition is available; offline processing will be preferred." else "On-device speech recognition is not confirmed. The installed speech service may require a network connection.") }
     var busy by remember { mutableStateOf(false) }
 
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) { transcript = if (transcript.isBlank()) spoken else "$transcript\n$spoken"; status = "Transcription received. You can edit it before organizing." }
+        else if (result.resultCode != android.app.Activity.RESULT_CANCELED) status = "No speech text was returned."
+    }
+
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             if (Build.VERSION.SDK_INT < 31) {
@@ -81,12 +87,6 @@ fun VoiceNotesScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
-    }
-
-    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!spoken.isNullOrBlank()) { transcript = if (transcript.isBlank()) spoken else "$transcript\n$spoken"; status = "Transcription received. You can edit it before organizing." }
-        else if (result.resultCode != android.app.Activity.RESULT_CANCELED) status = "No speech text was returned."
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

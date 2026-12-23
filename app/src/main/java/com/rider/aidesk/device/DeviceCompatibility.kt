@@ -26,12 +26,12 @@ fun readDeviceCompatibility(context: Context): DeviceCompatibility {
     val availableStorage = stat.availableBytes.toDouble() / 1_073_741_824.0
 
     val recommendation = when {
-        totalRam >= 8.0 && availableRam >= 3.0 && availableStorage >= 5.0 -> "Good starting point for evaluating a compact local model"
-        totalRam >= 6.0 && availableRam >= 2.0 && availableStorage >= 3.0 -> "Prefer a very small, quantized model after engine testing"
-        totalRam >= 4.0 && availableRam >= 1.0 && availableStorage >= 2.0 -> "Limited: test only lightweight models; performance may be slow"
-        else -> "Not recommended for local model inference right now"
+        totalRam >= 8.0 && availableRam >= 3.0 && availableStorage >= 5.0 -> "Suggested starting point: compact 1B–2B parameter, 4-bit quantized models"
+        totalRam >= 6.0 && availableRam >= 2.0 && availableStorage >= 3.0 -> "Suggested starting point: 0.5B–1B parameter, 4-bit quantized models"
+        totalRam >= 4.0 && availableRam >= 1.0 && availableStorage >= 2.0 -> "Limited: only try very small sub-1B, 4-bit quantized models"
+        else -> "Local model inference is not recommended with the current RAM/storage headroom"
     }
-    val explanation = "This is a preliminary hardware estimate, not a guarantee. Actual compatibility depends on the model, quantization, inference engine and other apps running."
+    val explanation = "This is a rough starting-point estimate, not a guarantee. Model architecture, context length, quantization, runtime overhead and other apps can change memory needs substantially. Always test the selected model."
 
     return DeviceCompatibility(
         androidVersion = Build.VERSION.RELEASE ?: "Unknown",

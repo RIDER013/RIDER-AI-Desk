@@ -159,7 +159,29 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
             state = listState,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(messages, key = { it.id }) { message -> MessageCard(message) }
+            items(messages, key = { it.id }) { message ->
+                MessageCard(message) {
+                    if (message.role == "assistant") {
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    database.savedItemDao().insert(
+                                        SavedItemEntity(
+                                            type = "chat",
+                                            title = "Chat reply",
+                                            content = message.content,
+                                            createdAt = System.currentTimeMillis()
+                                        )
+                                    )
+                                }
+                                status = "AI reply saved to Saved Items."
+                            } catch (error: Exception) {
+                                status = error.message ?: "Could not save this reply."
+                            }
+                        }
+                    }
+                }
+            }
             if (streamingText.isNotEmpty()) {
                 item {
                     Card(
@@ -305,7 +327,7 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MessageCard(message: ChatMessageEntity) {
+private fun MessageCard(message: ChatMessageEntity, onSave: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val isUser = message.role == "user"
     Card(
@@ -320,7 +342,12 @@ private fun MessageCard(message: ChatMessageEntity) {
             Text(if (isUser) "YOU" else "RIDER AI", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(message.content, style = MaterialTheme.typography.bodyMedium)
-            androidx.compose.material3.TextButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }) { Text("Copy") }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.material3.TextButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }) { Text("Copy") }
+                if (!isUser) {
+                    androidx.compose.material3.TextButton(onClick = onSave) { Text("Save reply") }
+                }
+            }
         }
     }
 }

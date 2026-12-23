@@ -80,6 +80,7 @@ fun LocalModelManagerScreen() {
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 InfoRow("Android", "${device.androidVersion} (API ${device.apiLevel})")
+                InfoRow("Inference backend", "CPU compatibility mode")
                 InfoRow("Total RAM", "${device.totalRamGb.formatOne()} GB")
                 InfoRow("Available RAM", "${device.availableRamGb.formatOne()} GB")
                 InfoRow("App memory class", "${device.appMemoryClassMb} MB")

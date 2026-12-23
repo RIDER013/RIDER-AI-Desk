@@ -133,7 +133,7 @@ fun ChatWorkspaceScreen(modifier: Modifier = Modifier) {
             ) { Text("New chat") }
             OutlinedButton(onClick = { historyOpen = true }, enabled = !busy && !importing) { Text("History") }
             OutlinedButton(onClick = { modelPicker.launch(arrayOf("application/octet-stream", "*/*")) }, enabled = !busy && !importing) {
-                Text(if (modelInstalled) "Replace model" else "Choose model")
+                Text(if (modelInstalled) "Import new model" else "Choose model")
             }
         }
         Text(

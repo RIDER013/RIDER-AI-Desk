@@ -94,7 +94,7 @@ object LocalModelStore {
             if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else -1L
         } ?: -1L
         val freeBytes = StatFs(Environment.getDataDirectory().absolutePath).availableBytes
-        require(sourceBytes <= 0L || sourceBytes + 256L * 1024L * 1024L <= freeBytes) {
+        require(sourceBytes <= 0L || (freeBytes >= 256L * 1024L * 1024L && sourceBytes <= freeBytes - 256L * 1024L * 1024L)) {
             "Not enough free storage to safely import this model. Free some space and try again."
         }
         val directory = directory(appContext)

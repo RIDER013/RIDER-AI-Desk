@@ -2,6 +2,7 @@ package com.rider.aidesk.ai
 
 import android.app.ActivityManager
 import android.content.Context
+import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
@@ -53,6 +54,7 @@ object LocalAiEngine {
                         candidate = Engine(
                             EngineConfig(
                                 modelPath = model.absolutePath,
+                                backend = Backend.CPU(),
                                 cacheDir = appContext.cacheDir.absolutePath
                             )
                         )
@@ -131,6 +133,7 @@ object LocalAiEngine {
                 candidate = Engine(
                     EngineConfig(
                         modelPath = model.absolutePath,
+                        backend = Backend.CPU(),
                         cacheDir = appContext.cacheDir.absolutePath
                     )
                 )

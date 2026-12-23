@@ -1,10 +1,7 @@
 name: Android Build
 
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
+  # Build only when explicitly started after all feature work is complete.
   workflow_dispatch:
 
 permissions:

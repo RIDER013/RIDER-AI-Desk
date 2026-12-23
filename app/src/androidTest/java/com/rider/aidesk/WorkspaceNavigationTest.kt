@@ -31,7 +31,8 @@ class WorkspaceNavigationTest {
         )
 
         workspaces.forEach { (workspace, marker) ->
-            composeRule.onNodeWithText(workspace).performClick()
+            if (workspace == "Task Extractor") composeRule.onNodeWithText(workspace).performScrollTo().performClick()
+            else composeRule.onNodeWithText(workspace).performClick()
             if (workspace == "Local AI Models") {
                 composeRule.onNodeWithText(marker).performScrollTo().assertIsDisplayed()
             } else {
@@ -53,7 +54,7 @@ class WorkspaceNavigationTest {
         composeRule.onNodeWithText("Extract tasks from transcript").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("‹  Back to Desk").performClick()
 
-        composeRule.onNodeWithText("Task Extractor").performClick()
+        composeRule.onNodeWithText("Task Extractor").performScrollTo().performClick()
         composeRule.onNodeWithText("Extract tasks").assertIsDisplayed()
         composeRule.onNodeWithText("‹  Back to Desk").performClick()
     }

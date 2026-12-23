@@ -86,7 +86,7 @@ private fun Dashboard(onToolSelected: (String) -> Unit) {
             }
         }
         items(deskTools) { tool ->
-            Card(modifier = Modifier.fillMaxWidth().clickable { onToolSelected(tool.title) }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+            Card(modifier = Modifier.fillMaxWidth().testTag("workspace_card_${tool.title}").clickable { onToolSelected(tool.title) }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                 Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(46.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                         Text(tool.symbol, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)

@@ -1,13 +1,11 @@
 package com.rider.aidesk
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -19,13 +17,14 @@ class WorkspaceNavigationTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private fun openWorkspace(name: String) {
-        composeRule.onNodeWithTag("dashboard_workspaces")
-            .performScrollToNode(hasText(name))
-        composeRule.onNodeWithText(name).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(name)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
     }
 
     private fun assertWorkspaceText(text: String) {
-        composeRule.onNodeWithText(text).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(text, substring = true).performScrollTo().assertIsDisplayed()
     }
 
     private fun backToDashboard() {

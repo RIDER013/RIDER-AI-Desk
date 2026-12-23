@@ -19,7 +19,7 @@
 - **Voice Notes:** choose system/English/Hindi/Marathi speech input, use the installed Android speech-recognition service, edit transcripts, organize or summarize them with local AI, copy and save notes.
 - **Translator:** English, Hindi and Marathi translation workflows with copy and save.
 - **Local AI Models:** device RAM/storage guidance and model-size recommendations, private multi-model library, .litertlm import or direct HTTPS download with optional SHA-256 verification, active-model switching, inactive-model deletion, free-storage safeguards and runtime initialization on the CPU backend.
-- **Saved Items:** open, copy and delete saved chat replies, document results, drafts, voice notes and translations.
+- **Saved Items:** open, copy and delete saved chat replies, imported document text, document results, drafts, voice notes and translations.
 
 ## Local AI and privacy
 

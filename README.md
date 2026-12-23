@@ -24,8 +24,8 @@
 ## Local AI and privacy
 
 - AI text generation uses the LiteRT-LM Android runtime and a model file imported by the user.
-- Models are not bundled in the APK; users import compatible `.litertlm` files. Multiple models can be stored privately and switched from the model manager.
-- There is no required account, API key or app backend. Model downloads are not built in; import is local and the app does not request internet permission.
+- Models are not bundled in the APK; users can import compatible `.litertlm` files or optionally download from a direct HTTPS link. An optional SHA-256 check verifies downloaded file integrity. Multiple models can be stored privately and switched from the model manager.
+- There is no required account, API key or app backend. Internet access is used only when the user explicitly starts a direct HTTPS model download; everyday AI processing, model storage, chat history and saved work remain on-device.
 - The app does not request internet permission. Speech recognition is delegated to the installed Android speech service; whether transcription itself works offline depends on that service and its installed language packs.
 - Chat history and saved work are stored in the app's local Room database.
 - Device RAM and storage checks are estimates. Actual model compatibility is confirmed only when the runtime initializes the selected model.
